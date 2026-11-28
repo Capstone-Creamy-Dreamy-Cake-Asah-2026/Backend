@@ -2,7 +2,7 @@ import CarbonRepositories from "../repositories/carbon-repositories.js";
 import { calculateCarbonWithAI } from "../../models/ai-service.js";
 import response from "../../../utils/response.js";
 import { NotFoundError } from "../../../exceptions/index.js";
-import { GREEN_INSIGHTS_BANK } from "../../carbon/insights/insights.js";
+import { GREEN_INSIGHTS_BANK } from "../insights/insights.js";
 import CacheService from "../../cache/redis-cache.js";
 
 const cacheService = new CacheService();

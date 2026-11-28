@@ -1,4 +1,4 @@
-import businessesRepositories from "../repositories/businesses-repositories.js";
+import catalogRepositories from "../repositories/catalog-repositories.js";
 import {
   AuthorizationError,
   InvariantError,
@@ -9,10 +9,44 @@ import CacheService from "../../cache/redis-cache.js";
 
 const cacheService = new CacheService();
 
+export const addCategory = async (req, res, next) => {
+  const { name } = req.validated;
+  const category = await catalogRepositories.addCategory(name);
+  if (!category) {
+    return next(new InvariantError("Category gagal ditambahkan"));
+  }
+  return response(res, 201, "Category berhasil ditambahkan", category);
+};
+
+export const getCategories = async (req, res, next) => {
+  const categories = await catalogRepositories.getCategories();
+  return response(res, 200, "Categories berhasil ditampilkan", categories);
+};
+
+// export const getAllJobs = async (req, res, next) => {
+//   const { title } = req.query;
+//   const company_name = req.query.company_name ?? req.query["company-name"];
+//   let jobs = await JobRepositories.getAllJobs();
+//   if (!jobs) {
+//     return next(new NotFoundError("Pekerjaan tidak ditemukan"));
+//   }
+//   if (title != undefined) {
+//     jobs = jobs.filter((job) =>
+//       job.title.toLowerCase().includes(title.toLowerCase()),
+//     );
+//   }
+//   if (company_name != undefined) {
+//     jobs = jobs.filter((job) =>
+//       job.company_name.toLowerCase().includes(company_name.toLowerCase()),
+//     );
+//   }
+//   return response(res, 200, "Pekerjaan ditemukan", { jobs });
+// };
+
 export const addBusiness = async (req, res, next) => {
   const { ownerId: user_id } = req.user;
   const { businessName, invitationCode } = req.validated;
-  const business = await businessesRepositories.addBusiness({
+  const business = await catalogRepositories.addBusiness({
     ownerId: user_id,
     businessName,
     invitationCode,
@@ -28,7 +62,7 @@ export const getBusinessById = async (req, res, next) => {
   const { businessId } = req.params;
   const userId = req.user.user_id;
 
-  const hasAccess = await businessesRepositories.verifyBusinessAccess(
+  const hasAccess = await catalogRepositories.verifyBusinessAccess(
     userId,
     businessId,
   );
@@ -45,7 +79,7 @@ export const getBusinessById = async (req, res, next) => {
     res.setHeader("X-Data-Source", "cache");
     return response(res, 200, "Business ditemukan (cache)", cachedData);
   }
-  const business = await businessesRepositories.getBusinessById(businessId);
+  const business = await catalogRepositories.getBusinessById(businessId);
   if (!business) {
     return next(new NotFoundError("Business tidak ditemukan"));
   }
@@ -58,13 +92,12 @@ export const editBusinessById = async (req, res, next) => {
   const { businessId } = req.params;
   const userId = req.user.user_id;
 
-  const isBusinessExist =
-    await businessesRepositories.getBusinessById(businessId);
+  const isBusinessExist = await catalogRepositories.getBusinessById(businessId);
   if (!isBusinessExist) {
     return next(new NotFoundError("Business tidak ditemukan"));
   }
 
-  const isOwner = await businessesRepositories.verifyBusinessAccess(
+  const isOwner = await catalogRepositories.verifyBusinessAccess(
     userId,
     businessId,
   );
@@ -77,7 +110,7 @@ export const editBusinessById = async (req, res, next) => {
   }
 
   const payload = req.validated;
-  const business = await businessesRepositories.editBusinessById({
+  const business = await catalogRepositories.editBusinessById({
     businessId,
     ...payload,
   });
@@ -92,7 +125,7 @@ export const editBusinessById = async (req, res, next) => {
 
 export const getAccessibleBusiness = async (req, res, next) => {
   const userId = req.params.userId;
-  const business = await businessesRepositories.getAccessibleBusinesses(userId);
+  const business = await catalogRepositories.getAccessibleBusinesses(userId);
   if (!business) {
     return next(
       new NotFoundError("Anda tidak memiliki akses ke bisnis manapun"),

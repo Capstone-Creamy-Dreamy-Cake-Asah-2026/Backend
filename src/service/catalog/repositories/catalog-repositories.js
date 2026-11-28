@@ -1,9 +1,28 @@
 import { pool } from "../../../config/db.js";
-import { nanoid } from "nanoid";
+import { v4 as uuidv4 } from "uuid";
 
-class BusinessRepositories {
+class CatalogRepositories {
   constructor() {
     this.pool = pool;
+  }
+
+  async addCategory(name) {
+    const categoryId = uuidv4();
+    const created_at = new Date().toISOString();
+    const query = {
+      text: `INSERT INTO categories(id, name, created_at) VALUES ($1, $2, $3) RETURNING id, name`,
+      values: [categoryId, name, created_at],
+    };
+    const result = await this.pool.query(query);
+    return result.rows[0];
+  }
+
+  async getCategories() {
+    const query = {
+      text: `SELECT name FROM categories ORDER BY name ASC`,
+    };
+    const results = await this.pool.query(query);
+    return results.rows.map((row) => row.name);
   }
 
   async addBusiness({ ownerId, businessName, invitationCode }) {
@@ -130,4 +149,4 @@ class BusinessRepositories {
   }
 }
 
-export default new BusinessRepositories();
+export default new CatalogRepositories();
