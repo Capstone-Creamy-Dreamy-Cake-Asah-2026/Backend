@@ -1,4 +1,5 @@
-import { nanoid } from "nanoid";
+import { v4 as uuidv4 } from "uuid";
+import bcrypt from "bcrypt";
 import { pool } from "../../../config/db.js";
 
 class AuthenticationsRepositories {
@@ -6,13 +7,19 @@ class AuthenticationsRepositories {
     this.pool = pool;
   }
 
-  async addRefreshToken({ userId, tokenHash, expiresAt }) {
-    const refresh_token_id = nanoid(16);
+  normalizeEmail(email) {
+    return String(email || "")
+      .trim()
+      .toLowerCase();
+  }
+
+  async addRefreshToken({ adminId, tokenHash, expiresAt }) {
+    const id = uuidv4();
     const query = {
-      text: `INSERT INTO refresh_tokens (refresh_token_id, user_id, token_hash, expires_at)
+      text: `INSERT INTO authentications (id, user_id, token_hash, expires_at)
              VALUES ($1, $2, $3, $4)
-             RETURNING refresh_token_id`,
-      values: [refresh_token_id, userId, tokenHash, expiresAt],
+             RETURNING id`,
+      values: [id, adminId, tokenHash, expiresAt],
     };
     const result = await this.pool.query(query);
     return result.rows[0];
@@ -20,8 +27,7 @@ class AuthenticationsRepositories {
 
   async deleteRefreshToken(tokenHash) {
     const query = {
-      text: `UPDATE refresh_tokens
-             SET is_revoked = TRUE
+      text: `DELETE FROM authentications
              WHERE token_hash = $1`,
       values: [tokenHash],
     };
@@ -30,22 +36,86 @@ class AuthenticationsRepositories {
 
   async verifyRefreshToken(tokenHash) {
     const query = {
-      text: `SELECT refresh_token_id, user_id, is_revoked, expires_at
-             FROM refresh_tokens
+      text: `SELECT id, user_id, token_hash, expires_at
+             FROM authentications
              WHERE token_hash = $1`,
       values: [tokenHash],
     };
     const result = await this.pool.query(query);
+    return result.rows[0];
+  }
 
-    if (!result.rows.length) return false;
+  async verifyEmail(email) {
+    const normalizedEmail = this.normalizeEmail(email);
+    const query = {
+      text: "SELECT id FROM profiles WHERE email = $1",
+      values: [normalizedEmail],
+    };
+    const results = await this.pool.query(query);
+    return results.rows.length > 0;
+  }
 
-    const token = result.rows[0];
+  async verifyAdminCredential(email, password) {
+    const normalizedEmail = this.normalizeEmail(email);
+    const query = {
+      text: "SELECT id, email, password FROM profiles WHERE email = $1",
+      values: [normalizedEmail],
+    };
 
-    if (token.is_revoked || new Date(token.expires_at) < new Date()) {
-      return false;
+    const result = await this.pool.query(query);
+
+    if (result.rows.length === 0) {
+      return null;
     }
 
-    return token;
+    const { password: hashedPassword, id } = result.rows[0];
+
+    const match = await bcrypt.compare(password, hashedPassword);
+    if (!match) {
+      return null;
+    }
+
+    return id;
+  }
+
+  async addAdmin({ fullName, email, password, role }) {
+    const normalizedEmail = this.normalizeEmail(email);
+    const id = uuidv4();
+    const created_at = new Date().toISOString();
+    const updated_at = created_at;
+    const query = {
+      text: `INSERT INTO profiles(id, full_name, email, password, role, created_at, updated_at)
+             VALUES($1, $2, $3, $4, $5, $6, $7)
+             RETURNING id, full_name, email, role`,
+      values: [
+        id,
+        fullName,
+        normalizedEmail,
+        password,
+        role,
+        created_at,
+        updated_at,
+      ],
+    };
+    const results = await this.pool.query(query);
+    return results.rows[0];
+  }
+
+  async getAdminById(adminId) {
+    const query = {
+      text: `
+        SELECT 
+          id, 
+          full_name, 
+          role 
+        FROM profiles 
+        WHERE id = $1
+      `,
+      values: [adminId],
+    };
+
+    const results = await this.pool.query(query);
+    return results.rows[0] || null;
   }
 }
 export default new AuthenticationsRepositories();
