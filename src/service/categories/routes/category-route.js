@@ -3,20 +3,18 @@ import validate from "../../../middlewares/validator.js";
 import {
   getCategories,
   addCategory,
-  getProducts,
-} from "../controller/catalog-controller.js";
-import { addCategoryPayloadSchema } from "../validator/catalog-validator.js";
+} from "../controller/category-controller.js";
+import { addCategoryPayloadSchema } from "../validator/category-validator.js";
 import AuthenticateToken from "../../../middlewares/auth.js";
 
 const router = express.Router();
 
-router.get("/catalog/categories", getCategories);
+router.get("/categories", getCategories);
 router.post(
-  "/catalog/categories",
+  "/categories",
   AuthenticateToken,
   validate(addCategoryPayloadSchema),
   addCategory,
 );
-router.get("/catalog/products", getProducts);
 
 export default router;

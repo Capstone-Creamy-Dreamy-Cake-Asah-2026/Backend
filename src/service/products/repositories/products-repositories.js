@@ -17,14 +17,6 @@ class CatalogRepositories {
     return result.rows[0];
   }
 
-  async getCategories() {
-    const query = {
-      text: `SELECT id, name FROM categories ORDER BY name ASC`,
-    };
-    const results = await this.pool.query(query);
-    return results.rows;
-  }
-
   async getProducts() {
     const query = {
       text: `SELECT id, name, category_id, image_url, min_lead_days, is_customizable, starting_price FROM products`,
@@ -33,25 +25,13 @@ class CatalogRepositories {
     return results.rows;
   }
 
-  async addBusiness({ ownerId, businessName, invitationCode }) {
-    const business_id = nanoid(16);
-    const created_at = new Date().toISOString();
-    const updated_at = created_at;
+  async getProductVariants(productId) {
     const query = {
-      text: `INSERT INTO businesses (business_id, owner_id, business_name, invitation_code, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6)
-             RETURNING business_id, invitation_code`,
-      values: [
-        business_id,
-        ownerId,
-        businessName,
-        invitationCode,
-        created_at,
-        updated_at,
-      ],
+      text: `SELECT id, variant_name, size_spec, base_price FROM product_variants WHERE product_id = $1`,
+      values: [productId],
     };
-    const result = await this.pool.query(query);
-    return result.rows[0];
+    const results = await this.pool.query(query);
+    return results.rows;
   }
 }
 export default new CatalogRepositories();
