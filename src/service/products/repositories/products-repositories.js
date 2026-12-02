@@ -1,7 +1,7 @@
 import { pool } from "../../../config/db.js";
 import { v4 as uuidv4 } from "uuid";
 
-class CatalogRepositories {
+class ProductRepositories {
   constructor() {
     this.pool = pool;
   }
@@ -33,5 +33,14 @@ class CatalogRepositories {
     const results = await this.pool.query(query);
     return results.rows;
   }
+
+  async getProductVariantsById(variantId) {
+    const query = {
+      text: `SELECT id, product_id, variant_name, size_spec, base_price FROM product_variants WHERE id = $1`,
+      values: [variantId],
+    };
+    const results = await this.pool.query(query);
+    return results.rows[0];
+  }
 }
-export default new CatalogRepositories();
+export default new ProductRepositories();

@@ -1,0 +1,156 @@
+import orderRepositories from "../repositories/orders-repositories.js";
+import productRepositories from "../../products/repositories/products-repositories.js";
+import customizationOptionRepositories from "../../customization-options/repositories/customization-option-repositories.js";
+import customerRepositories from "../../customers/repositories/customer-repositories.js";
+import {
+  AuthorizationError,
+  InvariantError,
+  NotFoundError,
+} from "../../../exceptions/index.js";
+import response from "../../../utils/response.js";
+import CacheService from "../../cache/redis-cache.js";
+import { uploadMultipleImagesToSupabase } from "../../../utils/storage.js";
+
+const cacheService = new CacheService();
+
+export const getOrderTransactionById = async (req, res, next) => {
+  const { orderId } = req.params;
+  const order = await orderRepositories.getOrderTransactionById(orderId);
+  if (!order) {
+    return next(new NotFoundError("Pesanan tidak ditemukan"));
+  }
+  return response(res, 200, "Pesanann berhasil ditampilkkan", order);
+};
+
+// Tambahkan penanganan foto acuan (jika ada file diunggah)
+
+export const addOrders = async (req, res, next) => {
+  try {
+    const {
+      name,
+      email,
+      phone,
+      deliveryDate,
+      deliveryTime,
+      deliveryMethod,
+      deliveryAddress,
+      occasionType,
+      orderStatus,
+      shippingFee = 0,
+      additionalFee = 0,
+      additionalFeeReason,
+      customerNotes,
+      items,
+    } = req.validated;
+
+    // 1-3. Hitung harga dari database, bukan dari input client
+    let calculatedSubtotal = 0;
+    let calculatedOptionsTotal = 0;
+
+    for (const item of items) {
+      const variant = await productRepositories.getProductVariantsById(
+        item.variantId,
+      );
+      if (!variant) {
+        throw new InvariantError("Varian produk tidak ditemukan");
+      }
+      if (variant.product_id !== item.productId) {
+        throw new InvariantError("Varian tidak sesuai dengan produk");
+      }
+
+      const quantity = Number(item.quantity);
+      item.unitPrice = Number(variant.base_price);
+      item.subtotal = item.unitPrice * quantity;
+
+      let optionsPerUnit = 0;
+      for (const opt of item.options ?? []) {
+        const optionData =
+          await customizationOptionRepositories.getCustomizeOptionById(
+            opt.optionId,
+          );
+        if (!optionData) {
+          throw new InvariantError("Opsi kustomisasi tidak ditemukan");
+        }
+        opt.priceAtOrder = Number(optionData.additional_price);
+        optionsPerUnit += opt.priceAtOrder;
+      }
+
+      calculatedSubtotal += item.subtotal;
+      calculatedOptionsTotal += optionsPerUnit * quantity;
+    }
+
+    // 4. Total akhir
+    const calculatedTotalAmount =
+      calculatedSubtotal +
+      calculatedOptionsTotal +
+      Number(shippingFee) +
+      Number(additionalFee);
+
+    if (!Number.isFinite(calculatedTotalAmount)) {
+      throw new InvariantError("Perhitungan harga tidak valid");
+    }
+
+    if (req.files && req.files.length > 0) {
+      const referenceImageUrls = await uploadMultipleImagesToSupabase(
+        req.files,
+        "order-uploads",
+      );
+      if (items[0]) {
+        items[0].referenceImageUrl = referenceImageUrls[0];
+      }
+    }
+
+    const newCustomer = await customerRepositories.addCustomer(
+      name,
+      email,
+      phone,
+    );
+    const customerId = newCustomer.id;
+
+    // 6. Jalankan Transaksi Database
+    const orders = await orderRepositories.addOrderTransaction({
+      customerId,
+      deliveryDate,
+      deliveryTime,
+      deliveryMethod,
+      deliveryAddress,
+      occasionType,
+      orderStatus,
+      subtotalAmount: calculatedSubtotal,
+      shippingFee: Number(shippingFee),
+      additionalFee: Number(additionalFee),
+      additionalFeeReason,
+      totalAmount: calculatedTotalAmount,
+      customerNotes,
+      items,
+    });
+
+    return response(res, 201, "Orders berhasil ditambahkan", orders);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const editOrder = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { additionalFee } = req.validated;
+    // const existingOrder = await orderRepositories.getOrderById(id);
+    // if (!existingOrder) {
+    //   throw new NotFoundError("Portofolio tidak ditemukan");
+    // }
+
+    const updatedOrder = await orderRepositories.updateOrderTransaction(
+      id,
+      additionalFee,
+    );
+
+    if (!updatedOrder) {
+      throw new InvariantError("Gagal memperbarui portofolio");
+    }
+
+    return response(res, 200, "Portofolio berhasil diperbarui", updatedOrder);
+  } catch (error) {
+    next(error);
+  }
+};

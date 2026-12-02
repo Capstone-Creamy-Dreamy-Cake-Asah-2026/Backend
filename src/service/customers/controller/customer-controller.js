@@ -1,4 +1,4 @@
-import UserRepositories from "../repositories/users-repositories.js";
+import customerRepositories from "../repositories/customer-repositories.js";
 import bcrypt from "bcrypt";
 import { uploadAvatar, deleteAvatar } from "../../supabase/supabase-service.js";
 import response from "../../../utils/response.js";
@@ -7,23 +7,13 @@ import CacheService from "../../cache/redis-cache.js";
 
 const cacheService = new CacheService();
 
-export const addUser = async (req, res, next) => {
-  const { username, email, passwordHash } = req.validated;
-  const isEmailExist = await UserRepositories.verifyEmail(email);
-  if (isEmailExist) {
-    return next(
-      new InvariantError("Gagal menambahkan akun, email sudah digunakan"),
-    );
-  }
-  const user = await UserRepositories.addUser({
-    username,
-    email,
-    passwordHash,
-  });
-  if (!user) {
+export const addCustomer = async (req, res, next) => {
+  const { name, email, phone } = req.body;
+  const customer = await customerRepositories.addUser(name, email, phone);
+  if (!customer) {
     return next(new InvariantError("Akun gagal ditambahkan"));
   }
-  return response(res, 201, "Akun berhasil ditambahkan", user);
+  return response(res, 201, "Akun berhasil ditambahkan", customer);
 };
 
 export const getUserById = async (req, res, next) => {

@@ -1,8 +1,8 @@
-import { nanoid } from "nanoid";
 import { pool } from "../../../config/db.js";
+import { v4 as uuidv4 } from "uuid";
 import bcrypt from "bcrypt";
 
-class UserRepositories {
+class CustomerRepositories {
   constructor() {
     this.pool = pool;
   }
@@ -13,23 +13,16 @@ class UserRepositories {
       .toLowerCase();
   }
 
-  async addUser({ username, email, password }) {
+  async addCustomer(name, email, phone) {
     const normalizedEmail = this.normalizeEmail(email);
-    const user_id = nanoid(16);
-    const created_at = new Date().toISOString();
-    const updated_at = created_at;
+    const customerId = uuidv4();
+    const createdAt = new Date().toISOString();
+    const updatedAt = createdAt;
     const query = {
-      text: `INSERT INTO users(user_id, username, email, password, created_at, updated_at)
+      text: `INSERT INTO customers(id, full_name, email, phone, created_at, updated_at)
              VALUES($1, $2, $3, $4, $5, $6)
-             RETURNING user_id, username, email`,
-      values: [
-        user_id,
-        username,
-        normalizedEmail,
-        password,
-        created_at,
-        updated_at,
-      ],
+             RETURNING id`,
+      values: [customerId, name, normalizedEmail, phone, createdAt, updatedAt],
     };
     const results = await this.pool.query(query);
     return results.rows[0];
@@ -164,4 +157,4 @@ class UserRepositories {
   }
 }
 
-export default new UserRepositories();
+export default new CustomerRepositories();

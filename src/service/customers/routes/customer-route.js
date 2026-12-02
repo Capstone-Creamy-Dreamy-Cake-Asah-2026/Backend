@@ -9,7 +9,7 @@ import validate from "../../../middlewares/validator.js";
 import {
   userUpdatePayloadSchema,
   userChangePasswordPayloadSchema,
-} from "../validator/users-validator.js";
+} from "../validator/customer-validator.js";
 import authenticateToken from "../../../middlewares/auth.js";
 import multer from "multer";
 
