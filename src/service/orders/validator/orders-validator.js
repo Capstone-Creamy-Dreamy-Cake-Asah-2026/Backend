@@ -90,14 +90,15 @@ export const AddOrderPayloadSchema = Joi.object({
   // Di dalam orders-validator.js
   orderStatus: Joi.string()
     .valid(
-      "pending_payment",
+      "pending_confirmation",
       "confirmed",
+      "pending_payment",
       "in_production",
       "ready",
       "completed",
       "cancelled",
     )
-    .default("pending_payment")
+    .default("pending_confirmation")
     .messages({
       "any.only":
         "orderStatus harus salah satu dari: pending_payment, confirmed, in_production, ready, completed, cancelled",

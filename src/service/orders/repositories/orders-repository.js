@@ -7,6 +7,14 @@ class OrderRepositories {
     this.pool = pool;
   }
 
+  async getOrder() {
+    const query = {
+      text: `SELECT a.id, a.order_code, a.delivery_date, a.delivery_time, a.order_status, a.total_amount, b.full_name FROM orders a INNER JOIN customers b ON a.customer_id = b.id ORDER BY a.created_at DESC`,
+    };
+    const results = await this.pool.query(query);
+    return results.rows;
+  }
+
   async addOrderTransaction({
     customerId,
     deliveryDate,
@@ -14,13 +22,12 @@ class OrderRepositories {
     deliveryMethod,
     deliveryAddress,
     occasionType,
-    orderStatus = "pending",
+    orderStatus = "pending_confirmation",
     subtotalAmount,
     shippingFee,
     totalAmount,
     customerNotes,
     additionalFee = 0,
-    additionalFeeReason = null,
     items = [],
   }) {
     const client = await this.pool.connect();
@@ -40,8 +47,8 @@ class OrderRepositories {
           id, order_code, customer_id, delivery_date, delivery_time, 
           delivery_method, delivery_address, occasion_type, order_status, 
           subtotal_amount, shipping_fee, total_amount, customer_notes, 
-          created_at, updated_at, additional_fee, additional_fee_reason
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+          created_at, updated_at, additional_fee
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         RETURNING id, order_code, order_status, subtotal_amount, shipping_fee, total_amount, created_at
       `,
         values: [
@@ -61,7 +68,6 @@ class OrderRepositories {
           createdAt,
           updatedAt,
           additionalFee,
-          additionalFeeReason,
         ],
       };
 
@@ -187,17 +193,28 @@ class OrderRepositories {
     const query = {
       text: `
       SELECT
-        o.id, o.order_code, o.order_status,
-        TO_CHAR(o.delivery_date, 'YYYY-MM-DD') AS delivery_date,
-        o.delivery_time, o.delivery_method, o.delivery_address,
-        o.shipping_fee, o.customer_notes,
-        o.subtotal_amount, o.total_amount,
+        o.id,
+        o.order_code,
+        o.order_status,
+        TO_CHAR(o.delivery_date, 'DD Month YYYY') AS delivery_date,
+        o.delivery_time,
+        o.delivery_method,
+        o.delivery_address,
+        o.shipping_fee,
+        o.additional_fee,
+        o.customer_notes,
+        o.subtotal_amount,
+        o.total_amount,
+        c.full_name AS customer_name,
+        c.email AS customer_email,
+        c.phone AS customer_phone,
         COALESCE((
           SELECT json_agg(
             json_build_object(
+              'variant_id', oi.variant_id,
+              'quantity', oi.quantity,
               'variant_name', pv.variant_name,
               'unit_price', oi.unit_price,
-              'quantity', oi.quantity,
               'dominant_color', oi.dominant_color,
               'cake_text', oi.cake_text,
               'reference_image_url', oi.reference_image_url,
@@ -213,13 +230,14 @@ class OrderRepositories {
                 JOIN customization_options co ON co.id = oio.option_id
                 WHERE oio.order_item_id = oi.id
               ), '[]'::json)
-            ) ORDER BY oi.created_at, oi.id
+            )
           )
           FROM order_items oi
           LEFT JOIN product_variants pv ON pv.id = oi.variant_id
           WHERE oi.order_id = o.id
         ), '[]'::json) AS items
       FROM orders o
+      LEFT JOIN customers c ON c.id = o.customer_id
       WHERE o.id = $1
     `,
       values: [orderId],
@@ -229,19 +247,46 @@ class OrderRepositories {
     return results.rows[0];
   }
 
+  async getOrderStatusCounts() {
+    const query = {
+      text: `
+      SELECT
+        COUNT(*)::INT AS total_all,
+        COUNT(*) FILTER (WHERE order_status = 'pending_confirmation')              ::INT AS need_confirmation,
+        COUNT(*) FILTER (WHERE order_status = 'pending_payment')      ::INT AS waiting_payment,
+        COUNT(*) FILTER (WHERE order_status = 'in_production')        ::INT AS in_production,
+        COUNT(*) FILTER (WHERE order_status IN ('ready', 'completed'))::INT AS ready
+      FROM orders
+    `,
+    };
+
+    const result = await this.pool.query(query);
+    return result.rows[0];
+  }
+
   async updateOrderTransaction(id, additionalFee) {
     const query = {
       text: `
-      UPDATE orders 
-      SET 
-        additional_fee  = $1,
+      UPDATE orders
+      SET
+        total_amount   = total_amount - COALESCE(additional_fee, 0) + $1::numeric,
+        additional_fee = $1::numeric
       WHERE id = $2
-      RETURNING id, additional_fee
+      RETURNING id, additional_fee, total_amount
     `,
       values: [additionalFee, id],
     };
 
     const result = await this.pool.query(query);
+    return result.rows[0];
+  }
+
+  async updateOrderStatusByCode(orderCode, orderStatus) {
+    const result = await this.pool.query({
+      text: `UPDATE orders SET order_status = $1 WHERE order_code = $2
+             RETURNING id, order_code, order_status`,
+      values: [orderStatus, orderCode],
+    });
     return result.rows[0];
   }
 }

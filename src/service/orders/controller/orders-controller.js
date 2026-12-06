@@ -1,4 +1,4 @@
-import orderRepositories from "../repositories/orders-repositories.js";
+import orderRepositories from "../repositories/orders-repository.js";
 import productRepositories from "../../products/repositories/products-repositories.js";
 import customizationOptionRepositories from "../../customization-options/repositories/customization-option-repositories.js";
 import customerRepositories from "../../customers/repositories/customer-repositories.js";
@@ -12,6 +12,22 @@ import CacheService from "../../cache/redis-cache.js";
 import { uploadMultipleImagesToSupabase } from "../../../utils/storage.js";
 
 const cacheService = new CacheService();
+
+export const getOrders = async (req, res, next) => {
+  const order = await orderRepositories.getOrder();
+  if (!order) {
+    return next(new NotFoundError("Pesanan tidak ditemukan"));
+  }
+  return response(res, 200, "Pesanann berhasil ditampilkkan", order);
+};
+
+export const getOrdersStatus = async (req, res, next) => {
+  const order = await orderRepositories.getOrderStatusCounts();
+  if (!order) {
+    return next(new NotFoundError("Pesanan tidak ditemukan"));
+  }
+  return response(res, 200, "Pesanann berhasil ditampilkkan", order);
+};
 
 export const getOrderTransactionById = async (req, res, next) => {
   const { orderId } = req.params;
@@ -135,10 +151,6 @@ export const editOrder = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { additionalFee } = req.validated;
-    // const existingOrder = await orderRepositories.getOrderById(id);
-    // if (!existingOrder) {
-    //   throw new NotFoundError("Portofolio tidak ditemukan");
-    // }
 
     const updatedOrder = await orderRepositories.updateOrderTransaction(
       id,
@@ -146,7 +158,7 @@ export const editOrder = async (req, res, next) => {
     );
 
     if (!updatedOrder) {
-      throw new InvariantError("Gagal memperbarui portofolio");
+      throw new InvariantError("Gagal memperbarui pesanan");
     }
 
     return response(res, 200, "Portofolio berhasil diperbarui", updatedOrder);
