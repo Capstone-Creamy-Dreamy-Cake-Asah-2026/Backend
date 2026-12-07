@@ -1,5 +1,5 @@
 // src/service/ai/controller/ai-controller.js
-import { aiService } from "../ai-service.js";
+import { aiService } from "../service/ai-service.js";
 import response from "../../../utils/response.js";
 
 // 1. Chatbot AI

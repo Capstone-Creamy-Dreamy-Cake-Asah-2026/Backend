@@ -2016,6 +2016,118 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Ai",
+      "item": [
+        {
+          "name": "Chat with Ai",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"messages\": [\r\n    {\r\n      \"role\": \"user\",\r\n      \"content\": \"Halo, kue apa yang cocok untuk porsi 5 orang dengan budget 200 ribu?\"\r\n    }\r\n  ],\r\n  \"image\": null\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/ai/chat",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "ai",
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cake Recomend",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"query\": \"kue ulang tahun warna pink lucu\",\r\n  \"label\": [\"custom cake\", \"bento cake\"],\r\n  \"budget\": 150000,\r\n  \"budgetStrict\": false,\r\n  \"people\": 2,\r\n  \"topK\": 5\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/ai/recommend",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "ai",
+                "recommend"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Classify Cake",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"image\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/ai/classify",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "ai",
+                "classify"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Labels",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/ai/labels",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "ai",
+                "labels"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }
