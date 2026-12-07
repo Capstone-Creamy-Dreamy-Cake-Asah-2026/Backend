@@ -1,0 +1,2021 @@
+{
+  "info": {
+    "_postman_id": "39642afc-cde5-4194-9b89-5ea893bf3dc2",
+    "name": "Capstone Project Asah",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "51511193",
+    "_collection_link": "https://go.postman.co/collection/51511193-39642afc-cde5-4194-9b89-5ea893bf3dc2?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Authentications",
+      "item": [
+        {
+          "name": "Reset Cache",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 Created\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://{{host}}:{{port}}/cache/reset",
+              "protocol": "http",
+              "host": [
+                "{{host}}"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "cache",
+                "reset"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register - Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {\r\n    pm.response.to.have.status(201);\r\n});\r\n\r\npm.test('response Content-Type header should have application/json value', () => {\r\n    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');\r\n});\r\n\r\npm.test('response body should be an object', () => {\r\n    const responseJson = pm.response.json();\r\n    pm.expect(responseJson).to.be.an('object');\r\n});\r\n\r\npm.test(\"Response memiliki format success yang sesuai\", function () {\r\n    var jsonData = pm.response.json();\r\n    pm.expect(jsonData.status).to.eql(\"success\");\r\n    pm.expect(jsonData.data).to.have.property(\"id\");\r\n    pm.expect(jsonData.data.role).to.eql(\"employee\");\r\n    pm.environment.set('empId1', jsonData.data.id);\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fullName\": \"Maziyyah\",\r\n  \"email\": \"creamydreamy_cake@gmail.com\",\r\n  \"password\": \"krimidrimi\",\r\n  \"role\": \"admin\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/auth/register",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\r\n    pm.expect(pm.response).to.have.status(200);\r\n});\r\n\r\npm.test('response Content-Type header should have application/json value', () => {\r\n    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');\r\n}); \r\n\r\npm.test('response body should an object', () => {\r\n    const responseJson = pm.response.json();\r\n    pm.expect(responseJson).to.be.an('object');\r\n});\r\n\r\npm.test('response body have correct property and value', () => {\r\n    const responseJson = pm.response.json();\r\n\r\n    pm.expect(responseJson.status).to.equal('success');\r\n    pm.expect(responseJson.data).to.be.an('object');\r\n    pm.expect(responseJson.data.accessToken).to.be.a('string');\r\n    pm.expect(responseJson.data.refreshToken).to.be.a('string');\r\n    \r\n    pm.environment.set('accessToken1', responseJson.data.accessToken);\r\n    pm.environment.set('refreshToken1', responseJson.data.refreshToken);\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"email\": \"creamydreamy_cake@gmail.com\",\r\n  \"password\": \"krimidrimi\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/auth/login",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Authentication with valid Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\r",
+                  "    pm.expect(pm.response).to.have.status(200);\r",
+                  "});\r",
+                  "\r",
+                  "pm.test('response Content-Type header should have application/json value', () => {\r",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');\r",
+                  "}); \r",
+                  "\r",
+                  "pm.test('response body should an object', () => {\r",
+                  "    const responseJson = pm.response.json();\r",
+                  "    pm.expect(responseJson).to.be.an('object');\r",
+                  "});\r",
+                  "\r",
+                  "pm.test('response body have correct property and value', () => {\r",
+                  "    const responseJson = pm.response.json();\r",
+                  "\r",
+                  "    pm.expect(responseJson.status).to.equal('success');\r",
+                  "    pm.expect(responseJson.data).to.be.an('object');\r",
+                  "    pm.expect(responseJson.data.accessToken).to.be.a('string');\r",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"refreshToken\": \"{{refreshToken1}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/auth/refresh",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Authentication 1 Authentication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\r\n    pm.expect(pm.response).to.have.status(200);\r\n});\r\n\r\npm.test('response Content-Type header should have application/json value', () => {\r\n    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');\r\n}); \r\n\r\npm.test('response body should an object', () => {\r\n    const responseJson = pm.response.json();\r\n    pm.expect(responseJson).to.be.an('object');\r\n});\r\n\r\npm.test('response body have correct property and value', () => {\r\n    const responseJson = pm.response.json();\r\n\r\n    pm.expect(responseJson.status).to.equal('success');\r\n    pm.expect(responseJson.message).to.be.a('string');\r\n})"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"refreshToken\": \"{{refreshToken1}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/auth/logout",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "Get Products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\n    pm.expect(pm.response).to.have.status(200);\n});\n"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/products",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "products"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Product Variants",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\n    pm.expect(pm.response).to.have.status(200);\n});\n"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/products/0a3e2791-2967-4865-9d79-6c8f130efa6f/variants",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "products",
+                "0a3e2791-2967-4865-9d79-6c8f130efa6f",
+                "variants"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Products with Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\n    pm.expect(pm.response).to.have.status(200);\n});\n"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/products?category=9ab75b76-87e1-458b-b3dc-cfd51963cb95",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "9ab75b76-87e1-458b-b3dc-cfd51963cb95"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Customize Options",
+      "item": [
+        {
+          "name": "Get Customize Options",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/customize-options",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "customize-options"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Portfolio",
+      "item": [
+        {
+          "name": "Add Portfolio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {\n    pm.response.to.have.status(201);\n});\n\npm.test('response Content-Type header should have application/json value', () => {\n    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');\n});\n\npm.test('response body should be an object', () => {\n    const responseJson = pm.response.json();\n    pm.expect(responseJson).to.be.an('object');\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "/C:/Users/lENOVO/Downloads/food1.jpg"
+                  ]
+                },
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "/C:/Users/lENOVO/Downloads/food4.jpg"
+                  ]
+                },
+                {
+                  "key": "name",
+                  "value": "Vintage Strawberry Cake",
+                  "type": "text"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "9ab75b76-87e1-458b-b3dc-cfd51963cb95",
+                  "type": "text"
+                },
+                {
+                  "key": "cakeTypeSpec",
+                  "value": "Midi 15 cm",
+                  "type": "text"
+                },
+                {
+                  "key": "baseCake",
+                  "value": "Vanilla",
+                  "type": "text"
+                },
+                {
+                  "key": "flavor",
+                  "value": "Cookies n Cream",
+                  "type": "text"
+                },
+                {
+                  "key": "completionDate",
+                  "value": "2026-11-28",
+                  "type": "text"
+                },
+                {
+                  "key": "realizedPrice",
+                  "value": "200000",
+                  "type": "text"
+                },
+                {
+                  "key": "visibilityStatus",
+                  "value": "published",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/portfolios",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "portfolios"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Portfolio 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {\n    pm.response.to.have.status(201);\n});\n\npm.test('response Content-Type header should have application/json value', () => {\n    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');\n});\n\npm.test('response body should be an object', () => {\n    const responseJson = pm.response.json();\n    pm.expect(responseJson).to.be.an('object');\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "/C:/Users/lENOVO/Downloads/food3.jpg"
+                  ]
+                },
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "/C:/Users/lENOVO/Downloads/froyo_circle (1).png"
+                  ]
+                },
+                {
+                  "key": "name",
+                  "value": "Chocolate",
+                  "type": "text"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "9ab75b76-87e1-458b-b3dc-cfd51963cb95",
+                  "type": "text"
+                },
+                {
+                  "key": "cakeTypeSpec",
+                  "value": "Whole Cake",
+                  "type": "text"
+                },
+                {
+                  "key": "completionDate",
+                  "value": "2026-8-24",
+                  "type": "text"
+                },
+                {
+                  "key": "realizedPrice",
+                  "value": "150000",
+                  "type": "text"
+                },
+                {
+                  "key": "visibilityStatus",
+                  "value": "published",
+                  "type": "text"
+                },
+                {
+                  "key": "baseCake",
+                  "value": "Chocolate",
+                  "type": "text"
+                },
+                {
+                  "key": "flavor",
+                  "value": "Vanilla Chocolate",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/portfolios",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "portfolios"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Portfolio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\n    pm.expect(pm.response).to.have.status(200);\n});\n\npm.test('response body should have correct property and value', () => {\n    const responseJson = pm.response.json();\n    const businessId = pm.environment.get('businessId1');\n    pm.expect(responseJson.status).to.equal('success');\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/catalog/portfolios",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "catalog",
+                "portfolios"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Portfolio Details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\n    pm.expect(pm.response).to.have.status(200);\n});\n\npm.test('response body should have correct property and value', () => {\n    const responseJson = pm.response.json();\n    const businessId = pm.environment.get('businessId1');\n    pm.expect(responseJson.status).to.equal('success');\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/catalog/portfolios/9937a752-c5bf-400c-9510-878d7be93141",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "catalog",
+                "portfolios",
+                "9937a752-c5bf-400c-9510-878d7be93141"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Portfolio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200 Created\", function () {\n    pm.response.to.have.status(200);\n});\n\npm.test('response Content-Type header should have application/json value', () => {\n    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');\n});\n\npm.test('response body should be an object', () => {\n    const responseJson = pm.response.json();\n    pm.expect(responseJson).to.be.an('object');\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "postman-cloud:///1f151a36-51dd-48d0-b0b0-90a7de03cdb3"
+                  ]
+                },
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "/C:/Users/lENOVO/Downloads/food5.jpg"
+                  ]
+                },
+                {
+                  "key": "name",
+                  "value": "Kue Nikahan Stroberi digidaw",
+                  "type": "text"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "9ab75b76-87e1-458b-b3dc-cfd51963cb95",
+                  "type": "text"
+                },
+                {
+                  "key": "cakeTypeSpec",
+                  "value": "Large 30 cm",
+                  "type": "text"
+                },
+                {
+                  "key": "baseCake",
+                  "value": "Vanilla",
+                  "type": "text"
+                },
+                {
+                  "key": "flavor",
+                  "value": "Cookies n Cream",
+                  "type": "text"
+                },
+                {
+                  "key": "completionDate",
+                  "value": "2026-11-28",
+                  "type": "text"
+                },
+                {
+                  "key": "realizedPrice",
+                  "value": "350000",
+                  "type": "text"
+                },
+                {
+                  "key": "visibilityStatus",
+                  "value": "published",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/portfolio/8dcca20b-371e-419b-87da-d12dc19f5c31",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "portfolio",
+                "8dcca20b-371e-419b-87da-d12dc19f5c31"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Portfolio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/portfolios/8dcca20b-371e-419b-87da-d12dc19f5c31",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "portfolios",
+                "8dcca20b-371e-419b-87da-d12dc19f5c31"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Add Orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('response Content-Type header should have application/json value', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');",
+                  "});",
+                  "",
+                  "pm.test('response body should be an object', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    pm.expect(responseJson).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "/C:/Users/lENOVO/Downloads/Kondisi Mendengarkan.png"
+                  ]
+                },
+                {
+                  "key": "name",
+                  "value": "Ambas",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "krimi@gmail.com",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "082113467640",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryDate",
+                  "value": "2026-12-05",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryTime",
+                  "value": "14:00:00",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryMethod",
+                  "value": "driver_toko",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryAddress",
+                  "value": "Jalan Cipadungsaseasd",
+                  "type": "text"
+                },
+                {
+                  "key": "occasionType",
+                  "value": "Birthday",
+                  "type": "text"
+                },
+                {
+                  "key": "orderStatus",
+                  "value": "pending_payment",
+                  "type": "text"
+                },
+                {
+                  "key": "shippingFee",
+                  "value": "15000",
+                  "type": "text"
+                },
+                {
+                  "key": "customerNotes",
+                  "value": "Mohon dikirm tepat waktu ya kak",
+                  "type": "text"
+                },
+                {
+                  "key": "items",
+                  "value": "[\n  {\n    \"productId\": \"0a3e2791-2967-4865-9d79-6c8f130efa6f\",\n    \"variantId\": \"0cc8b40e-1408-4abd-874f-64cef9528f20\",\n    \"designRecommendationId\": null,\n    \"quantity\": 1,\n    \"dominantColor\": \"Terang\",\n    \"cakeText\": \"Happy Birthday Adit!\",\n    \"aiEstimatedPrice\": null,\n    \"unitPrice\": 160000,\n    \"subtotal\": 180000,\n    \"options\": [\n      {\n        \"optionId\": \"c38ac60c-1222-4a75-ad6d-83cc0dfba667\",\n        \"priceAtOrder\": 25000\n      }\n    ]\n  }\n]",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/orders",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Orders 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('response Content-Type header should have application/json value', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');",
+                  "});",
+                  "",
+                  "pm.test('response body should be an object', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    pm.expect(responseJson).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "/C:/Users/lENOVO/Downloads/food1.jpg"
+                  ]
+                },
+                {
+                  "key": "name",
+                  "value": "Adit",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "lelouch@gmail.com",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "087822533320",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryDate",
+                  "value": "2026-12-08",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryTime",
+                  "value": "09:00:00",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryMethod",
+                  "value": "self_pickup",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryAddress",
+                  "value": "Jalan Cibiru",
+                  "type": "text"
+                },
+                {
+                  "key": "occasionType",
+                  "value": "Birthday",
+                  "type": "text"
+                },
+                {
+                  "key": "orderStatus",
+                  "value": "pending_payment",
+                  "type": "text"
+                },
+                {
+                  "key": "shippingFee",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "additionalFee",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "customerNotes",
+                  "value": "Mohon dikirm tepat waktu ya kak",
+                  "type": "text"
+                },
+                {
+                  "key": "items",
+                  "value": "[\n  {\n    \"productId\": \"0a3e2791-2967-4865-9d79-6c8f130efa6f\",\n    \"variantId\": \"0cc8b40e-1408-4abd-874f-64cef9528f20\",\n    \"designRecommendationId\": null,\n    \"quantity\": 1,\n    \"dominantColor\": \"Terang\",\n    \"cakeText\": \"Happy Birthday Adit!\",\n    \"aiEstimatedPrice\": null,\n    \"unitPrice\": 160000,\n    \"subtotal\": 180000,\n    \"options\": [\n      {\n        \"optionId\": \"c38ac60c-1222-4a75-ad6d-83cc0dfba667\",\n        \"priceAtOrder\": 25000\n      }\n    ]\n  }\n]",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/orders",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Orders 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('response Content-Type header should have application/json value', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');",
+                  "});",
+                  "",
+                  "pm.test('response body should be an object', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    pm.expect(responseJson).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": [
+                    "/C:/Users/lENOVO/Downloads/food1.jpg"
+                  ]
+                },
+                {
+                  "key": "name",
+                  "value": "Sule",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "prikitiw@gmail.com",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "087822533322",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryDate",
+                  "value": "2026-12-01",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryTime",
+                  "value": "18:00:00",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryMethod",
+                  "value": "self_pickup",
+                  "type": "text"
+                },
+                {
+                  "key": "deliveryAddress",
+                  "value": "Jalan Cileunyi",
+                  "type": "text"
+                },
+                {
+                  "key": "occasionType",
+                  "value": "Birthday",
+                  "type": "text"
+                },
+                {
+                  "key": "orderStatus",
+                  "value": "pending_confirmation",
+                  "type": "text"
+                },
+                {
+                  "key": "shippingFee",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "additionalFee",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "customerNotes",
+                  "value": "Mohon dikirm tepat waktu ya kak",
+                  "type": "text"
+                },
+                {
+                  "key": "items",
+                  "value": "[\n  {\n    \"productId\": \"0a3e2791-2967-4865-9d79-6c8f130efa6f\",\n    \"variantId\": \"0cc8b40e-1408-4abd-874f-64cef9528f20\",\n    \"designRecommendationId\": null,\n    \"quantity\": 1,\n    \"dominantColor\": \"Terang\",\n    \"cakeText\": \"Happy Birthday Adit!\",\n    \"aiEstimatedPrice\": null,\n    \"unitPrice\": 160000,\n    \"subtotal\": 180000,\n    \"options\": [\n      {\n        \"optionId\": \"c38ac60c-1222-4a75-ad6d-83cc0dfba667\",\n        \"priceAtOrder\": 25000\n      }\n    ]\n  }\n]",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/orders",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('response body should have correct property and value', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    const businessId = pm.environment.get('businessId1');",
+                  "    pm.expect(responseJson.status).to.equal('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/orders",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Orders Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('response body should have correct property and value', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    const businessId = pm.environment.get('businessId1');",
+                  "    pm.expect(responseJson.status).to.equal('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/orders/status",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "orders",
+                "status"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Order Details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('response body should have correct property and value', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    const businessId = pm.environment.get('businessId1');",
+                  "    pm.expect(responseJson.status).to.equal('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/orders/b8282106-8e9d-49dd-8b23-3540786bb9ef",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "orders",
+                "b8282106-8e9d-49dd-8b23-3540786bb9ef"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200 Created\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('response Content-Type header should have application/json value', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');",
+                  "});",
+                  "",
+                  "pm.test('response body should be an object', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    pm.expect(responseJson).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"additionalFee\": 25000\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/orders/73b2ab8d-32de-4d3e-958a-b44c335e5ae0",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "orders",
+                "73b2ab8d-32de-4d3e-958a-b44c335e5ae0"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Portfolio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\n    pm.expect(pm.response).to.have.status(200);\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:{{port}}/businesses/{{businessId1}}/members/{{empId1}}",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "businesses",
+                "{{businessId1}}",
+                "members",
+                "{{empId1}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "Get Categories by Id with Valid Id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('response body should have correct property and value', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    pm.expect(responseJson.status).to.equal('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/categories",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Categories by Id with Valid Id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {\n    pm.expect(pm.response).to.have.status(201);\n});\n\npm.test('response body should have correct property and value', () => {\n    const responseJson = pm.response.json();\n    const businessId = pm.environment.get('businessId1');\n    pm.expect(responseJson.status).to.equal('success');\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"Lainnya\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/categories",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "payments",
+      "item": [
+        {
+          "name": "Add Orders Copy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('response Content-Type header should have application/json value', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.includes('application/json');",
+                  "});",
+                  "",
+                  "pm.test('response body should be an object', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    pm.expect(responseJson).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken1}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/orders/73b2ab8d-32de-4d3e-958a-b44c335e5ae0/payments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "orders",
+                "73b2ab8d-32de-4d3e-958a-b44c335e5ae0",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "retentions",
+      "item": [
+        {
+          "name": "Update Retention Settings",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"sendBeforeDays\": 7,\r\n  \"sendTime\": \"09:00\",\r\n  \"channel\": \"email\",\r\n  \"messageTemplate\": \"Hai [Nama], sekarang H-7 sebelum momen spesial orang tersayang [Tanggal]. Yuk, siapkan kue yang penuh cerita bersama kami.\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/retention/settings",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "retention",
+                "settings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Followup Status",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"adminFollowupStatus\": \"contacted\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/retention/settings",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "retention",
+                "settings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Retentions Stats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('response body should have correct property and value', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    const businessId = pm.environment.get('businessId1');",
+                  "    pm.expect(responseJson.status).to.equal('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/retention/stats",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "retention",
+                "stats"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Retentions Settings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('response body should have correct property and value', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    const businessId = pm.environment.get('businessId1');",
+                  "    pm.expect(responseJson.status).to.equal('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/retention/stats",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "retention",
+                "stats"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Retentions Reminders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('it should response 200 status code', () => {",
+                  "    pm.expect(pm.response).to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('response body should have correct property and value', () => {",
+                  "    const responseJson = pm.response.json();",
+                  "    const businessId = pm.environment.get('businessId1');",
+                  "    pm.expect(responseJson.status).to.equal('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:{{port}}/admin/retention/stats",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "{{port}}",
+              "path": [
+                "admin",
+                "retention",
+                "stats"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
