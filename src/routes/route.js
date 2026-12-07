@@ -7,6 +7,7 @@ import customizeOptions from "../service/customization-options/routes/customizat
 import orders from "../service/orders/routes/orders-route.js";
 import payments from "../service/payments/routes/payments-route.js";
 import retention from "../service/retentions/routes/retention-route.js";
+import ai from "../service/ai/routes/ai-route.js";
 const router = Router();
 
 router.use("/", authentications);
@@ -17,5 +18,6 @@ router.use("/", customizeOptions);
 router.use("/", orders);
 router.use("/", payments);
 router.use("/", retention);
+router.use("/", ai);
 
 export default router;
