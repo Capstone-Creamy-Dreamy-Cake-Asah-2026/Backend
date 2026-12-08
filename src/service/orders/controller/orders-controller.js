@@ -38,6 +38,19 @@ export const getOrderTransactionById = async (req, res, next) => {
   return response(res, 200, "Pesanann berhasil ditampilkkan", order);
 };
 
+export const getOrderTransactionByCode = async (req, res, next) => {
+  try {
+    const { orderCode } = req.params;
+    const order = await orderRepositories.getOrderTransactionByCode(orderCode);
+    if (!order) {
+      return next(new NotFoundError("Pesanan tidak ditemukan"));
+    }
+    return response(res, 200, "Pesanan berhasil ditampilkan", order);
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Tambahkan penanganan foto acuan (jika ada file diunggah)
 
 export const addOrders = async (req, res, next) => {
@@ -111,9 +124,22 @@ export const addOrders = async (req, res, next) => {
         req.files,
         "order-uploads",
       );
-      if (items[0]) {
-        items[0].referenceImageUrl = referenceImageUrls[0];
+
+      let targetIndexes = [];
+      if (req.body?.imageItemIndexes) {
+        try {
+          targetIndexes = JSON.parse(req.body.imageItemIndexes);
+        } catch {
+          targetIndexes = [];
+        }
       }
+
+      referenceImageUrls.forEach((url, idx) => {
+        const itemIdx = Number.isInteger(targetIndexes[idx]) ? targetIndexes[idx] : 0;
+        if (items[itemIdx] && !items[itemIdx].referenceImageUrl) {
+          items[itemIdx].referenceImageUrl = url;
+        }
+      });
     }
 
     const newCustomer = await customerRepositories.addCustomer(

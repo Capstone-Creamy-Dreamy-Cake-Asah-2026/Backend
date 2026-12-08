@@ -17,7 +17,7 @@ const buildItemDetails = (order) => {
       .map((opt, j) => ({
         id: `OPT-${i}-${j}`,
         price: Number(opt.price_at_order),
-        quantity: 1, // ganti ke Number(item.quantity) jika harga opsi per kue
+        quantity: Number(item.quantity),
         name: String(opt.name).slice(0, 50),
       })),
   ]);
@@ -87,6 +87,8 @@ export const createOrderPayment = async (req, res, next) => {
       return response(res, 400, "Total item tidak sesuai dengan total pesanan");
     }
 
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+
     const transaction = await snap.createTransaction({
       transaction_details: {
         order_id: order.order_code,
@@ -98,6 +100,9 @@ export const createOrderPayment = async (req, res, next) => {
         phone: order.customer_phone || "081234567890",
       },
       item_details: itemDetails,
+      callbacks: {
+        finish: `${frontendUrl}/pesan/${encodeURIComponent(order.order_code)}`,
+      },
     });
 
     await paymentRepositories.createPayment({
