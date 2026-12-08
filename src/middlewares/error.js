@@ -1,6 +1,12 @@
 import response from "../utils/response.js";
 import { ClientError } from "../exceptions/index.js";
 const ErrorHandler = (err, req, res, next) => {
+  if (err?.code === "LIMIT_FILE_SIZE") {
+    return response(res, 400, "Ukuran gambar maksimal 3MB", null);
+  }
+  if (err?.code === "LIMIT_FILE_COUNT") {
+    return response(res, 400, "Maksimal 5 gambar referensi", null);
+  }
   if (err instanceof ClientError) {
     return response(res, err.statusCode, err.message, null);
   }
