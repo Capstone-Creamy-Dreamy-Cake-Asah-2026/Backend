@@ -247,6 +247,71 @@ class OrderRepositories {
     return results.rows[0];
   }
 
+  async getOrderTransactionByCode(orderCode) {
+    const query = {
+      text: `
+      SELECT
+        o.id,
+        o.order_code,
+        o.order_status,
+        TO_CHAR(o.delivery_date, 'YYYY-MM-DD') AS delivery_date_iso,
+        TO_CHAR(o.delivery_date, 'DD Month YYYY') AS delivery_date,
+        o.delivery_time,
+        o.delivery_method,
+        o.delivery_address,
+        o.occasion_type,
+        o.shipping_fee,
+        o.additional_fee,
+        o.customer_notes,
+        o.subtotal_amount,
+        o.total_amount,
+        c.full_name AS customer_name,
+        c.email AS customer_email,
+        c.phone AS customer_phone,
+        COALESCE((
+          SELECT json_agg(
+            json_build_object(
+              'id', oi.id,
+              'product_id', oi.product_id,
+              'product_name', p.name,
+              'variant_id', oi.variant_id,
+              'quantity', oi.quantity,
+              'variant_name', pv.variant_name,
+              'unit_price', oi.unit_price,
+              'subtotal', oi.subtotal,
+              'dominant_color', oi.dominant_color,
+              'cake_text', oi.cake_text,
+              'reference_image_url', oi.reference_image_url,
+              'options', COALESCE((
+                SELECT json_agg(
+                  json_build_object(
+                    'option_group', co.option_group,
+                    'name', co.name,
+                    'price_at_order', oio.price_at_order
+                  )
+                )
+                FROM order_item_options oio
+                JOIN customization_options co ON co.id = oio.option_id
+                WHERE oio.order_item_id = oi.id
+              ), '[]'::json)
+            )
+          )
+          FROM order_items oi
+          LEFT JOIN products p ON p.id = oi.product_id
+          LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+          WHERE oi.order_id = o.id
+        ), '[]'::json) AS items
+      FROM orders o
+      LEFT JOIN customers c ON c.id = o.customer_id
+      WHERE UPPER(o.order_code) = UPPER($1)
+    `,
+      values: [orderCode],
+    };
+
+    const results = await this.pool.query(query);
+    return results.rows[0];
+  }
+
   async getOrderStatusCounts() {
     const query = {
       text: `

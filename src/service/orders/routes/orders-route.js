@@ -5,6 +5,7 @@ import {
   editOrder,
   getOrders,
   getOrdersStatus,
+  getOrderTransactionByCode,
   getOrderTransactionById,
 } from "../controller/orders-controller.js";
 import AuthenticateToken from "../../../middlewares/auth.js";
@@ -23,9 +24,9 @@ router.get(
   AuthenticateToken,
   getOrderTransactionById,
 );
+router.get("/orders/track/:orderCode", getOrderTransactionByCode);
 router.post(
   "/orders",
-  AuthenticateToken,
   uploadMultipleImages,
   validate(AddOrderPayloadSchema),
   addOrders,

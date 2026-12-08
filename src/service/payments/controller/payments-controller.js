@@ -17,7 +17,7 @@ const buildItemDetails = (order) => {
       .map((opt, j) => ({
         id: `OPT-${i}-${j}`,
         price: Number(opt.price_at_order),
-        quantity: 1, // ganti ke Number(item.quantity) jika harga opsi per kue
+        quantity: Number(item.quantity),
         name: String(opt.name).slice(0, 50),
       })),
   ]);
