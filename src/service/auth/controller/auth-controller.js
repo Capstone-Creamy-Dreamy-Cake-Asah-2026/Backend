@@ -55,7 +55,7 @@ export const login = async (req, res, next) => {
     refreshToken,
     Profile: {
       id: adminId,
-      full_name: adminProfile?.full_name || "Pengguna",
+      fullName: adminProfile?.full_name || "Pengguna",
       role: adminProfile?.role || "Admin",
     },
   });
