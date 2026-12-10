@@ -18,14 +18,14 @@ import { uploadMultipleImages } from "../../../middlewares/upload.js";
 
 const router = express.Router();
 
-router.get("/admin/orders", getOrders);
-router.get("/admin/orders/status", AuthenticateToken, getOrdersStatus);
-router.get("/orders/attachments/:fileName", getOrderAttachment);
+router.get("/admin/orders", AuthenticateToken, getOrders);
+router.get("/admin/orders/status/counts", AuthenticateToken, getOrdersStatus);
 router.get(
   "/admin/orders/:orderId",
   AuthenticateToken,
   getOrderTransactionById,
 );
+router.get("/orders/attachments/:fileName", getOrderAttachment);
 router.get("/orders/track/:orderCode", getOrderTransactionByCode);
 router.post(
   "/orders",

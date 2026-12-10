@@ -1,4 +1,5 @@
 import path from "path";
+import { matchesCakeTypeFilter } from "../../../utils/cakeType.js";
 import { supabase } from "../../../config/supabase.js";
 import orderRepositories from "../repositories/orders-repository.js";
 import productRepositories from "../../products/repositories/products-repositories.js";
@@ -15,12 +16,63 @@ import { uploadMultipleImagesToSupabase } from "../../../utils/storage.js";
 
 const cacheService = new CacheService();
 
+//  const { category } = req.query;
+//   let products = await productRepositories.getProducts();
+//   if (category) {
+//     products = products.filter((product) => product.category_id === category);
+//   }
+
 export const getOrders = async (req, res, next) => {
-  const order = await orderRepositories.getOrder();
-  if (!order) {
-    return next(new NotFoundError("Pesanan tidak ditemukan"));
+  try {
+    const { rentangWaktu, jenisKue, search } = req.query;
+    let orders = await orderRepositories.getOrder();
+
+    if (!orders) {
+      return next(new NotFoundError("Pesanan tidak ditemukan"));
+    }
+
+    // 1. Filter Rentang Waktu (misal: "7", "7d", "30", "7 hari", dst.)
+    if (rentangWaktu && String(rentangWaktu).toLowerCase() !== "all") {
+      const days = parseInt(String(rentangWaktu).replace(/\D/g, ""), 10);
+
+      if (!Number.isNaN(days) && days > 0) {
+        const cutoffTime = Date.now() - days * 24 * 60 * 60 * 1000;
+        orders = orders.filter((order) => {
+          if (!order.created_at) return false;
+          return new Date(order.created_at).getTime() >= cutoffTime;
+        });
+      }
+    }
+
+    // 2. Filter Jenis Kue / Varian (misal: "Bento", "Midi", "Large", dll.)
+    // Ganti bagian filter jenisKue di getOrders dengan logika yang sama:
+    if (jenisKue && String(jenisKue).toLowerCase() !== "all") {
+      orders = orders.filter((order) =>
+        matchesCakeTypeFilter(order.cake_type, jenisKue),
+      );
+    }
+
+    // 3. Filter Pencarian Opsional (nomor pesanan, nama pelanggan, atau jenis kue)
+    if (search && String(search).trim() !== "") {
+      const q = String(search).trim().toLowerCase();
+      orders = orders.filter(
+        (order) =>
+          String(order.order_code || "")
+            .toLowerCase()
+            .includes(q) ||
+          String(order.full_name || "")
+            .toLowerCase()
+            .includes(q) ||
+          String(order.cake_type || "")
+            .toLowerCase()
+            .includes(q),
+      );
+    }
+
+    return response(res, 200, "Pesanan berhasil ditampilkan", orders);
+  } catch (error) {
+    next(error);
   }
-  return response(res, 200, "Pesanann berhasil ditampilkkan", order);
 };
 
 export const getOrdersStatus = async (req, res, next) => {

@@ -181,15 +181,15 @@ class DashboardRepository {
     const query = {
       text: `
         SELECT
-          COALESCE(p.name, 'Custom Cake') AS label,
+          COALESCE(pv.variant_name, 'Custom Cake') AS label,
           COUNT(DISTINCT oi.order_id)::INT AS order_count
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.id
-        JOIN products p ON p.id = oi.product_id
+        LEFT JOIN product_variants pv ON pv.id = oi.variant_id
         ${categoryJoin}
         WHERE o.created_at >= (CURRENT_DATE - ($1 * INTERVAL '1 day'))::timestamptz
           ${cakeFilter}
-        GROUP BY p.id, p.name
+        GROUP BY pv.id, pv.variant_name
         ORDER BY order_count DESC
         LIMIT 3
       `,
@@ -222,13 +222,9 @@ class DashboardRepository {
           COALESCE(o.customer_name, c.full_name, 'Pelanggan') AS customer_name,
           COALESCE(
             (
-              SELECT STRING_AGG(
-                DISTINCT TRIM(CONCAT(p.name, ' ', COALESCE(pv.size_spec, ''))),
-                ', '
-              )
+              SELECT STRING_AGG(DISTINCT pv.variant_name, ', ')
               FROM order_items oi
-              JOIN products p ON p.id = oi.product_id
-              LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+              JOIN product_variants pv ON pv.id = oi.variant_id
               WHERE oi.order_id = o.id
             ),
             'Custom Cake'

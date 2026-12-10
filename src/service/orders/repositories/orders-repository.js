@@ -9,7 +9,32 @@ class OrderRepositories {
 
   async getOrder() {
     const query = {
-      text: `SELECT a.id, a.order_code, a.delivery_date, a.delivery_time, a.order_status, a.total_amount, b.full_name FROM orders a INNER JOIN customers b ON a.customer_id = b.id ORDER BY a.created_at DESC`,
+      text: `
+        SELECT
+          a.id,
+          a.order_code,
+          a.delivery_date,
+          a.delivery_time,
+          a.order_status,
+          a.total_amount,
+          a.created_at,
+          COALESCE(a.customer_name, b.full_name, 'Pelanggan') AS full_name,
+          COALESCE(
+            (
+              SELECT STRING_AGG(
+                DISTINCT pv.variant_name,
+                ', '
+              )
+              FROM order_items oi
+              JOIN product_variants pv ON pv.id = oi.variant_id
+              WHERE oi.order_id = a.id
+            ),
+            'Custom Cake'
+          ) AS cake_type
+        FROM orders a
+        LEFT JOIN customers b ON a.customer_id = b.id
+        ORDER BY a.created_at DESC
+      `,
     };
     const results = await this.pool.query(query);
     return results.rows;
