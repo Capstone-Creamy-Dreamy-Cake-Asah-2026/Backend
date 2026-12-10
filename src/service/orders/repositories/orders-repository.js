@@ -91,9 +91,9 @@ class OrderRepositories {
       items.forEach((item) => {
         const orderItemId = uuidv4();
 
-        // 2. QUERY KEDUA (order_items): 13 parameter per item
+        // 2. QUERY KEDUA (order_items): 11 parameter per item
         const itemPlaceholders = Array.from(
-          { length: 13 },
+          { length: 11 },
           (_, i) => `$${itemParamIndex + i}`,
         );
         itemValues.push(`(${itemPlaceholders.join(", ")})`);
@@ -105,30 +105,21 @@ class OrderRepositories {
             ? item.variantId
             : null;
 
-        const validDesignRecommendationId =
-          item.designRecommendationId &&
-          item.designRecommendationId.trim() !== "" &&
-          item.designRecommendationId !== "null"
-            ? item.designRecommendationId
-            : null;
-
         itemParams.push(
           orderItemId,
           orderId,
           item.productId,
           validVariantId,
-          validDesignRecommendationId,
           item.quantity,
           item.dominantColor || null,
           item.cakeText || null,
           item.referenceImageUrl || null,
-          item.aiEstimatedPrice || null,
           item.unitPrice,
           item.subtotal,
           createdAt,
         );
 
-        itemParamIndex += 13;
+        itemParamIndex += 11;
 
         // 3. QUERY KETIGA (order_item_options): Menyesuaikan kolom option_id & price_at_order
         if (item.options && item.options.length > 0) {
@@ -157,9 +148,9 @@ class OrderRepositories {
       const batchItemsQuery = {
         text: `
               INSERT INTO order_items (
-                id, order_id, product_id, variant_id, design_recommendation_id,
+                id, order_id, product_id, variant_id,
                 quantity, dominant_color, cake_text, reference_image_url,
-                ai_estimated_price, unit_price, subtotal, created_at
+                unit_price, subtotal, created_at
               ) VALUES ${itemValues.join(", ")}
             `,
         values: itemParams,

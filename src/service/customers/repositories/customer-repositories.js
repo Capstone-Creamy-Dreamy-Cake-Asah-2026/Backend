@@ -15,16 +15,34 @@ class CustomerRepositories {
 
   async addCustomer(name, email, phone) {
     const normalizedEmail = this.normalizeEmail(email);
-    const customerId = uuidv4();
     const createdAt = new Date().toISOString();
     const updatedAt = createdAt;
-    const query = {
+
+    const existing = await this.pool.query({
+      text: "SELECT id FROM customers WHERE LOWER(email) = $1 LIMIT 1",
+      values: [normalizedEmail],
+    });
+
+    if (existing.rows[0]) {
+      const updateQuery = {
+        text: `UPDATE customers
+               SET full_name = $1, phone = $2, updated_at = $3
+               WHERE id = $4
+               RETURNING id`,
+        values: [name, phone, updatedAt, existing.rows[0].id],
+      };
+      const updated = await this.pool.query(updateQuery);
+      return updated.rows[0];
+    }
+
+    const customerId = uuidv4();
+    const insertQuery = {
       text: `INSERT INTO customers(id, full_name, email, phone, created_at, updated_at)
              VALUES($1, $2, $3, $4, $5, $6)
              RETURNING id`,
       values: [customerId, name, normalizedEmail, phone, createdAt, updatedAt],
     };
-    const results = await this.pool.query(query);
+    const results = await this.pool.query(insertQuery);
     return results.rows[0];
   }
 
