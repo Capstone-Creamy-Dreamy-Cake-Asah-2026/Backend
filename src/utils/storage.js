@@ -32,22 +32,25 @@ export const uploadImageToSupabase = async (
 export const uploadMultipleImagesToSupabase = async (
   files,
   bucketName = "portfolios",
+  isPrivate = false,
 ) => {
+  const baseUrl = process.env.APP_URL || "http://localhost:3000";
+
   const uploadPromises = files.map(async (file) => {
-    // 1. Konversi gambar ke format WebP & kompres kualitasnya (misal: quality 80%)
+    // 1. Konversi gambar ke format WebP & kompres kualitasnya
     const convertedBuffer = await sharp(file.buffer)
-      .webp({ quality: 90 }) // Konversi ke WebP dengan kualitas 80%
+      .webp({ quality: 90 })
       .toBuffer();
 
     // 2. Buat nama file unik dengan ekstensi .webp
     const fileName = `${uuidv4()}.webp`;
     const filePath = `images/${fileName}`;
 
-    // 3. Upload buffer yang sudah berformat WebP ke Supabase Storage
+    // 3. Upload buffer ke Supabase Storage
     const { error } = await supabase.storage
       .from(bucketName)
       .upload(filePath, convertedBuffer, {
-        contentType: "image/webp", // Ubah ContentType ke image/webp
+        contentType: "image/webp",
         upsert: false,
       });
 
@@ -55,7 +58,12 @@ export const uploadMultipleImagesToSupabase = async (
       throw new Error(`Gagal upload ke Supabase: ${error.message}`);
     }
 
-    // 4. Dapatkan Public URL
+    // 4. Jika bucket private (untuk order), kembalikan URL endpoint proxy backend
+    if (isPrivate) {
+      return `${baseUrl}/orders/attachments/${fileName}`;
+    }
+
+    // 5. Jika bucket public (untuk portfolios), kembalikan Public URL Supabase langsung
     const { data: publicUrlData } = supabase.storage
       .from(bucketName)
       .getPublicUrl(filePath);

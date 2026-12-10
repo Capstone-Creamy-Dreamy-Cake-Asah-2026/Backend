@@ -1,3 +1,5 @@
+import path from "path";
+import { supabase } from "../../../config/supabase.js";
 import orderRepositories from "../repositories/orders-repository.js";
 import productRepositories from "../../products/repositories/products-repositories.js";
 import customizationOptionRepositories from "../../customization-options/repositories/customization-option-repositories.js";
@@ -51,7 +53,34 @@ export const getOrderTransactionByCode = async (req, res, next) => {
   }
 };
 
-// Tambahkan penanganan foto acuan (jika ada file diunggah)
+export const getOrderAttachment = async (req, res, next) => {
+  try {
+    const { fileName } = req.params;
+    const safeFileName = path.basename(fileName);
+    const filePath = `images/${safeFileName}`;
+
+    // Unduh file langsung di sisi server (bucket tetap PRIVATE)
+    const { data, error } = await supabase.storage
+      .from("order-uploads")
+      .download(filePath);
+
+    if (error || !data) {
+      return res
+        .status(404)
+        .json({ status: "fail", message: "Gambar tidak ditemukan" });
+    }
+
+    // Ubah Blob menjadi Buffer lalu kirim langsung ke browser
+    const buffer = Buffer.from(await data.arrayBuffer());
+
+    res.setHeader("Content-Type", data.type || "image/webp");
+    res.setHeader("Content-Disposition", `inline; filename="${safeFileName}"`);
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    return res.send(buffer);
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const addOrders = async (req, res, next) => {
   try {
@@ -119,10 +148,18 @@ export const addOrders = async (req, res, next) => {
       throw new InvariantError("Perhitungan harga tidak valid");
     }
 
+    const newCustomer = await customerRepositories.addCustomer(
+      name,
+      email,
+      phone,
+    );
+    const customerId = newCustomer.id;
+
     if (req.files && req.files.length > 0) {
       const referenceImageUrls = await uploadMultipleImagesToSupabase(
         req.files,
         "order-uploads",
+        true,
       );
 
       let targetIndexes = [];
@@ -135,23 +172,19 @@ export const addOrders = async (req, res, next) => {
       }
 
       referenceImageUrls.forEach((url, idx) => {
-        const itemIdx = Number.isInteger(targetIndexes[idx]) ? targetIndexes[idx] : 0;
+        const itemIdx = Number.isInteger(targetIndexes[idx])
+          ? targetIndexes[idx]
+          : 0;
         if (items[itemIdx] && !items[itemIdx].referenceImageUrl) {
           items[itemIdx].referenceImageUrl = url;
         }
       });
     }
 
-    const newCustomer = await customerRepositories.addCustomer(
-      name,
-      email,
-      phone,
-    );
-    const customerId = newCustomer.id;
-
     // 6. Jalankan Transaksi Database
     const orders = await orderRepositories.addOrderTransaction({
       customerId,
+      customerName: name,
       deliveryDate,
       deliveryTime,
       deliveryMethod,

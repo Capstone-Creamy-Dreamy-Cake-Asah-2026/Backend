@@ -24,12 +24,13 @@ class CustomerRepositories {
     });
 
     if (existing.rows[0]) {
+      const currentCustomer = existing.rows[0];
       const updateQuery = {
         text: `UPDATE customers
-               SET full_name = $1, phone = $2, updated_at = $3
-               WHERE id = $4
-               RETURNING id`,
-        values: [name, phone, updatedAt, existing.rows[0].id],
+                 SET phone = $1, updated_at = $2
+                 WHERE id = $3
+                 RETURNING id`,
+        values: [phone, updatedAt, currentCustomer.id],
       };
       const updated = await this.pool.query(updateQuery);
       return updated.rows[0];

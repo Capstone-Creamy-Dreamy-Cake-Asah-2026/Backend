@@ -95,13 +95,14 @@ export const AddOrderPayloadSchema = Joi.object({
       "pending_payment",
       "in_production",
       "ready",
+      "shipped",
       "completed",
       "cancelled",
     )
     .default("pending_confirmation")
     .messages({
       "any.only":
-        "orderStatus harus salah satu dari: pending_payment, confirmed, in_production, ready, completed, cancelled",
+        "orderStatus harus salah satu dari: pending_confirmation, confirmed, pending_payment, in_production, ready, shipped, completed, cancelled",
     }),
   shippingFee: Joi.number().precision(2).default(0),
   additionalFee: Joi.number().precision(2).default(0),

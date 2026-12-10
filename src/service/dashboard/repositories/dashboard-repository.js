@@ -212,26 +212,14 @@ class DashboardRepository {
     }));
   }
 
-  // 4. Tabel Pesanan Terbaru (Limit-First Pattern + LEFT JOIN variant karena variant_id nullable)
-  async getRecentOrders(limit = 5) {
+  // 4. Tabel Pesanan Terbaru (Tanpa Limit + Snapshot customer_name per order)
+  async getRecentOrders() {
     const query = {
       text: `
-        WITH latest_orders AS (
-          SELECT
-            id,
-            order_code,
-            customer_id,
-            delivery_date,
-            order_status,
-            created_at
-          FROM orders
-          ORDER BY created_at DESC
-          LIMIT $1
-        )
         SELECT
-          lo.id,
-          lo.order_code,
-          c.full_name AS customer_name,
+          o.id,
+          o.order_code,
+          COALESCE(o.customer_name, c.full_name, 'Pelanggan') AS customer_name,
           COALESCE(
             (
               SELECT STRING_AGG(
@@ -241,17 +229,16 @@ class DashboardRepository {
               FROM order_items oi
               JOIN products p ON p.id = oi.product_id
               LEFT JOIN product_variants pv ON pv.id = oi.variant_id
-              WHERE oi.order_id = lo.id
+              WHERE oi.order_id = o.id
             ),
             'Custom Cake'
           ) AS cake_type,
-          lo.delivery_date,
-          lo.order_status
-        FROM latest_orders lo
-        JOIN customers c ON c.id = lo.customer_id
-        ORDER BY lo.created_at DESC
+          o.delivery_date,
+          o.order_status
+        FROM orders o
+        LEFT JOIN customers c ON c.id = o.customer_id
+        ORDER BY o.created_at DESC
       `,
-      values: [limit],
     };
 
     const result = await this.pool.query(query);

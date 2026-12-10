@@ -17,6 +17,7 @@ class OrderRepositories {
 
   async addOrderTransaction({
     customerId,
+    customerName,
     deliveryDate,
     deliveryTime,
     deliveryMethod,
@@ -44,17 +45,18 @@ class OrderRepositories {
       const orderQuery = {
         text: `
         INSERT INTO orders (
-          id, order_code, customer_id, delivery_date, delivery_time, 
+          id, order_code, customer_id, customer_name, delivery_date, delivery_time, 
           delivery_method, delivery_address, occasion_type, order_status, 
           subtotal_amount, shipping_fee, total_amount, customer_notes, 
           created_at, updated_at, additional_fee
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
         RETURNING id, order_code, order_status, subtotal_amount, shipping_fee, total_amount, created_at
       `,
         values: [
           orderId,
           orderCode,
           customerId,
+          customerName, // <-- $4
           deliveryDate,
           deliveryTime,
           deliveryMethod,

@@ -3,6 +3,7 @@ import validate from "../../../middlewares/validator.js";
 import {
   addOrders,
   editOrder,
+  getOrderAttachment,
   getOrders,
   getOrdersStatus,
   getOrderTransactionByCode,
@@ -19,6 +20,7 @@ const router = express.Router();
 
 router.get("/admin/orders", getOrders);
 router.get("/admin/orders/status", AuthenticateToken, getOrdersStatus);
+router.get("/orders/attachments/:fileName", getOrderAttachment);
 router.get(
   "/admin/orders/:orderId",
   AuthenticateToken,
