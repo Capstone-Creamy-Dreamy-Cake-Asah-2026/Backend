@@ -22,11 +22,19 @@ class OrderRepositories {
           COALESCE(
             (
               SELECT STRING_AGG(
-                DISTINCT pv.variant_name,
+                CASE
+                  WHEN pv.variant_name IS NULL OR pv.variant_name = '' THEN COALESCE(p.name, 'Custom Cake')
+                  WHEN p.name IS NULL OR p.name = '' THEN pv.variant_name
+                  WHEN LOWER(pv.variant_name) LIKE '%' || LOWER(p.name) || '%' THEN pv.variant_name
+                  WHEN LOWER(pv.variant_name) = 'standar' THEN p.name
+                  ELSE p.name || ' (' || pv.variant_name || ')'
+                END || CASE WHEN oi.quantity > 1 THEN ' ×' || oi.quantity ELSE '' END,
                 ', '
+                ORDER BY oi.created_at ASC
               )
               FROM order_items oi
-              JOIN product_variants pv ON pv.id = oi.variant_id
+              LEFT JOIN products p ON p.id = oi.product_id
+              LEFT JOIN product_variants pv ON pv.id = oi.variant_id
               WHERE oi.order_id = a.id
             ),
             'Custom Cake'
@@ -214,25 +222,42 @@ class OrderRepositories {
         o.id,
         o.order_code,
         o.order_status,
+        TO_CHAR(o.delivery_date, 'YYYY-MM-DD') AS delivery_date_iso,
         TO_CHAR(o.delivery_date, 'DD Month YYYY') AS delivery_date,
         o.delivery_time,
         o.delivery_method,
         o.delivery_address,
+        o.occasion_type,
         o.shipping_fee,
         o.additional_fee,
         o.customer_notes,
         o.subtotal_amount,
         o.total_amount,
-        c.full_name AS customer_name,
+        o.created_at,
+        COALESCE(o.customer_name, c.full_name, 'Pelanggan') AS customer_name,
         c.email AS customer_email,
         c.phone AS customer_phone,
+        (
+          EXISTS (
+            SELECT 1
+            FROM payments pay
+            WHERE pay.order_id = o.id
+              AND pay.payment_status = 'paid'
+          )
+          OR o.order_status IN ('in_production', 'ready', 'shipped', 'completed')
+        ) AS payment_confirmed,
         COALESCE((
           SELECT json_agg(
             json_build_object(
+              'id', oi.id,
+              'product_id', oi.product_id,
+              'product_name', p.name,
               'variant_id', oi.variant_id,
               'quantity', oi.quantity,
               'variant_name', pv.variant_name,
+              'size_spec', pv.size_spec,
               'unit_price', oi.unit_price,
+              'subtotal', oi.subtotal,
               'dominant_color', oi.dominant_color,
               'cake_text', oi.cake_text,
               'reference_image_url', oi.reference_image_url,
@@ -249,16 +274,18 @@ class OrderRepositories {
                 WHERE oio.order_item_id = oi.id
               ), '[]'::json)
             )
+            ORDER BY oi.created_at ASC
           )
           FROM order_items oi
+          LEFT JOIN products p ON p.id = oi.product_id
           LEFT JOIN product_variants pv ON pv.id = oi.variant_id
           WHERE oi.order_id = o.id
         ), '[]'::json) AS items
       FROM orders o
       LEFT JOIN customers c ON c.id = o.customer_id
-      WHERE o.id = $1
+      WHERE o.id::text = $1 OR UPPER(o.order_code) = UPPER($1)
     `,
-      values: [orderId],
+      values: [String(orderId || "").trim()],
     };
 
     const results = await this.pool.query(query);
@@ -283,7 +310,7 @@ class OrderRepositories {
         o.customer_notes,
         o.subtotal_amount,
         o.total_amount,
-        c.full_name AS customer_name,
+        COALESCE(o.customer_name, c.full_name, 'Pelanggan') AS customer_name,
         c.email AS customer_email,
         c.phone AS customer_phone,
         COALESCE((
@@ -347,21 +374,148 @@ class OrderRepositories {
     return result.rows[0];
   }
 
-  async updateOrderTransaction(id, additionalFee) {
-    const query = {
-      text: `
-      UPDATE orders
-      SET
-        total_amount   = total_amount - COALESCE(additional_fee, 0) + $1::numeric,
-        additional_fee = $1::numeric
-      WHERE id = $2
-      RETURNING id, additional_fee, total_amount
-    `,
-      values: [additionalFee, id],
-    };
+  async updateOrderTransaction(id, payload = {}) {
+    const normalizedPayload =
+      typeof payload === "number" ? { additionalFee: payload } : payload || {};
 
-    const result = await this.pool.query(query);
-    return result.rows[0];
+    const client = await this.pool.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const orderRes = await client.query({
+        text: `
+          SELECT *
+          FROM orders
+          WHERE id::text = $1 OR UPPER(order_code) = UPPER($1)
+          FOR UPDATE
+        `,
+        values: [String(id || "").trim()],
+      });
+
+      const order = orderRes.rows[0];
+      if (!order) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+
+      const itemsRes = await client.query({
+        text: `
+          SELECT id, quantity, unit_price, subtotal
+          FROM order_items
+          WHERE order_id = $1
+          ORDER BY created_at ASC
+        `,
+        values: [order.id],
+      });
+      const items = itemsRes.rows;
+
+      const optionsRes = await client.query({
+        text: `
+          SELECT COALESCE(SUM(oio.price_at_order * oi.quantity), 0)::numeric AS options_total
+          FROM order_item_options oio
+          JOIN order_items oi ON oi.id = oio.order_item_id
+          WHERE oi.order_id = $1
+        `,
+        values: [order.id],
+      });
+      const optionsTotal = Number(optionsRes.rows[0]?.options_total || 0);
+
+      const itemsUnitSum = items.reduce(
+        (sum, it) => sum + Number(it.unit_price || 0) * Number(it.quantity || 1),
+        0,
+      );
+      const currentBaseWithOptions = itemsUnitSum + optionsTotal;
+
+      let newSubtotalAmount = itemsUnitSum;
+      let newShippingFee = Number(order.shipping_fee || 0);
+      let newAdditionalFee = Number(order.additional_fee || 0);
+
+      if (
+        normalizedPayload.basePrice !== undefined ||
+        normalizedPayload.additionalFee !== undefined
+      ) {
+        const extraInput =
+          normalizedPayload.additionalFee !== undefined
+            ? Number(normalizedPayload.additionalFee)
+            : newAdditionalFee + newShippingFee;
+        const desiredBase =
+          normalizedPayload.basePrice !== undefined
+            ? Number(normalizedPayload.basePrice)
+            : currentBaseWithOptions;
+
+        newShippingFee = 0;
+
+        if (
+          normalizedPayload.basePrice !== undefined &&
+          desiredBase !== currentBaseWithOptions &&
+          items.length > 0
+        ) {
+          const first = items[0];
+          const firstQty = Math.max(1, Number(first.quantity) || 1);
+          const otherItemsUnitSum =
+            itemsUnitSum - Number(first.unit_price || 0) * firstQty;
+          const neededFirstSubtotal = Math.max(
+            0,
+            desiredBase - optionsTotal - otherItemsUnitSum,
+          );
+          const newFirstUnitPrice = Math.floor(neededFirstSubtotal / firstQty);
+          const newFirstSubtotal = newFirstUnitPrice * firstQty;
+
+          await client.query({
+            text: `
+              UPDATE order_items
+              SET unit_price = $1, subtotal = $2
+              WHERE id = $3
+            `,
+            values: [newFirstUnitPrice, newFirstSubtotal, first.id],
+          });
+
+          newSubtotalAmount = otherItemsUnitSum + newFirstSubtotal;
+          const remainder = Math.max(
+            0,
+            desiredBase - (newSubtotalAmount + optionsTotal),
+          );
+          newAdditionalFee = extraInput + remainder;
+        } else {
+          newAdditionalFee = extraInput;
+        }
+      }
+
+      const newTotalAmount =
+        newSubtotalAmount + optionsTotal + newShippingFee + newAdditionalFee;
+      const newStatus = normalizedPayload.orderStatus || order.order_status;
+
+      await client.query({
+        text: `
+          UPDATE orders
+          SET
+            subtotal_amount = $1::numeric,
+            shipping_fee = $2::numeric,
+            additional_fee = $3::numeric,
+            total_amount = $4::numeric,
+            order_status = $5,
+            updated_at = NOW()
+          WHERE id = $6
+        `,
+        values: [
+          newSubtotalAmount,
+          newShippingFee,
+          newAdditionalFee,
+          newTotalAmount,
+          newStatus,
+          order.id,
+        ],
+      });
+
+      await client.query("COMMIT");
+      return await this.getOrderTransactionById(order.id);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async updateOrderStatusByCode(orderCode, orderStatus) {

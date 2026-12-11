@@ -76,20 +76,28 @@ export const getOrders = async (req, res, next) => {
 };
 
 export const getOrdersStatus = async (req, res, next) => {
-  const order = await orderRepositories.getOrderStatusCounts();
-  if (!order) {
-    return next(new NotFoundError("Pesanan tidak ditemukan"));
+  try {
+    const order = await orderRepositories.getOrderStatusCounts();
+    if (!order) {
+      return next(new NotFoundError("Pesanan tidak ditemukan"));
+    }
+    return response(res, 200, "Pesanann berhasil ditampilkkan", order);
+  } catch (error) {
+    next(error);
   }
-  return response(res, 200, "Pesanann berhasil ditampilkkan", order);
 };
 
 export const getOrderTransactionById = async (req, res, next) => {
-  const { orderId } = req.params;
-  const order = await orderRepositories.getOrderTransactionById(orderId);
-  if (!order) {
-    return next(new NotFoundError("Pesanan tidak ditemukan"));
+  try {
+    const { orderId } = req.params;
+    const order = await orderRepositories.getOrderTransactionById(orderId);
+    if (!order) {
+      return next(new NotFoundError("Pesanan tidak ditemukan"));
+    }
+    return response(res, 200, "Pesanann berhasil ditampilkkan", order);
+  } catch (error) {
+    next(error);
   }
-  return response(res, 200, "Pesanann berhasil ditampilkkan", order);
 };
 
 export const getOrderTransactionByCode = async (req, res, next) => {
@@ -207,6 +215,13 @@ export const addOrders = async (req, res, next) => {
     );
     const customerId = newCustomer.id;
 
+    const urlsByItem = new Map();
+    items.forEach((it, idx) => {
+      if (it.referenceImageUrl && String(it.referenceImageUrl).trim()) {
+        urlsByItem.set(idx, [String(it.referenceImageUrl).trim()]);
+      }
+    });
+
     if (req.files && req.files.length > 0) {
       const referenceImageUrls = await uploadMultipleImagesToSupabase(
         req.files,
@@ -224,14 +239,21 @@ export const addOrders = async (req, res, next) => {
       }
 
       referenceImageUrls.forEach((url, idx) => {
-        const itemIdx = Number.isInteger(targetIndexes[idx])
-          ? targetIndexes[idx]
-          : 0;
-        if (items[itemIdx] && !items[itemIdx].referenceImageUrl) {
-          items[itemIdx].referenceImageUrl = url;
-        }
+        const itemIdx =
+          Number.isInteger(targetIndexes[idx]) && items[targetIndexes[idx]]
+            ? targetIndexes[idx]
+            : 0;
+        const list = urlsByItem.get(itemIdx) || [];
+        list.push(url);
+        urlsByItem.set(itemIdx, list);
       });
     }
+
+    urlsByItem.forEach((list, itemIdx) => {
+      if (items[itemIdx]) {
+        items[itemIdx].referenceImageUrl = list.join(", ");
+      }
+    });
 
     // 6. Jalankan Transaksi Database
     const orders = await orderRepositories.addOrderTransaction({
@@ -261,18 +283,19 @@ export const addOrders = async (req, res, next) => {
 export const editOrder = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { additionalFee } = req.validated;
+    const { basePrice, additionalFee, orderStatus } = req.validated;
 
-    const updatedOrder = await orderRepositories.updateOrderTransaction(
-      id,
+    const updatedOrder = await orderRepositories.updateOrderTransaction(id, {
+      basePrice,
       additionalFee,
-    );
+      orderStatus,
+    });
 
     if (!updatedOrder) {
-      throw new InvariantError("Gagal memperbarui pesanan");
+      throw new NotFoundError("Pesanan tidak ditemukan");
     }
 
-    return response(res, 200, "Portofolio berhasil diperbarui", updatedOrder);
+    return response(res, 200, "Pesanan berhasil diperbarui", updatedOrder);
   } catch (error) {
     next(error);
   }
