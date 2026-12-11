@@ -107,6 +107,7 @@ class AuthenticationsRepositories {
         SELECT 
           id, 
           full_name, 
+            email,
           role 
         FROM profiles 
         WHERE id = $1

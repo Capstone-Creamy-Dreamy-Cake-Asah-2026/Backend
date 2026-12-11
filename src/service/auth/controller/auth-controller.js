@@ -2,7 +2,11 @@ import bcrypt from "bcrypt";
 import AuthenticationRepositories from "../repositories/auth-repositories.js";
 import TokenManager from "../../../security/token-manager.js";
 import response from "../../../utils/response.js";
-import { InvariantError, NotFoundError } from "../../../exceptions/index.js";
+import {
+  AuthenticationError,
+  InvariantError,
+  NotFoundError,
+} from "../../../exceptions/index.js";
 import authRepositories from "../repositories/auth-repositories.js";
 
 export const register = async (req, res, next) => {
@@ -35,7 +39,7 @@ export const login = async (req, res, next) => {
 
   const adminId = await authRepositories.verifyAdminCredential(email, password);
   if (!adminId) {
-    return next(new NotFoundError("Kredensial yang Anda berikan salah"));
+    return next(new AuthenticationError("Email atau kata sandi salah"));
   }
 
   const accessToken = TokenManager.generateAccessToken({ adminId });
@@ -53,6 +57,9 @@ export const login = async (req, res, next) => {
   return response(res, 200, "Authentication berhasil", {
     accessToken,
     refreshToken,
+    email,
+    fullName: adminProfile?.full_name || "Admin",
+    role: adminProfile?.role || "Admin",
     Profile: {
       id: adminId,
       fullName: adminProfile?.full_name || "Pengguna",

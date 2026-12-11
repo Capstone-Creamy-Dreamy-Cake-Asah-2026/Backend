@@ -3,6 +3,94 @@ import { v4 as uuidv4 } from "uuid";
 import sharp from "sharp";
 import path from "path";
 
+const PORTFOLIO_IMAGE_URL_TTL_SECONDS = 60 * 60 * 24;
+
+const parseImageUrls = (imageUrls) => {
+  if (Array.isArray(imageUrls)) {
+    return imageUrls.filter((url) => typeof url === "string" && url.trim());
+  }
+
+  if (typeof imageUrls !== "string" || !imageUrls.trim()) {
+    return [];
+  }
+
+  const value = imageUrls.trim();
+  if (value.startsWith("[")) {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed)
+      ? parsed.filter((url) => typeof url === "string" && url.trim())
+      : [];
+  }
+
+  if (value.startsWith("{") && value.endsWith("}")) {
+    const urls = [];
+    let current = "";
+    let inQuotes = false;
+    let escaped = false;
+
+    for (const character of value.slice(1, -1)) {
+      if (escaped) {
+        current += character;
+        escaped = false;
+      } else if (character === "\\" && inQuotes) {
+        escaped = true;
+      } else if (character === '"') {
+        inQuotes = !inQuotes;
+      } else if (character === "," && !inQuotes) {
+        if (current.trim()) urls.push(current.trim());
+        current = "";
+      } else {
+        current += character;
+      }
+    }
+
+    if (current.trim()) urls.push(current.trim());
+    return urls;
+  }
+
+  return [value];
+};
+
+export const getPortfolioImageUrls = async (imageUrls) => {
+  const configuredOrigin = new URL(process.env.SUPABASE_URL).origin;
+  const urls = parseImageUrls(imageUrls);
+
+  return Promise.all(
+    urls.map(async (imageUrl) => {
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(imageUrl);
+      } catch {
+        return imageUrl;
+      }
+
+      if (parsedUrl.origin !== configuredOrigin) {
+        return imageUrl;
+      }
+
+      const publicPrefix = "/storage/v1/object/public/portfolios/";
+      const signedPrefix = "/storage/v1/object/sign/portfolios/";
+      const prefix = [publicPrefix, signedPrefix].find((item) =>
+        parsedUrl.pathname.startsWith(item),
+      );
+      if (!prefix) {
+        return imageUrl;
+      }
+
+      const filePath = decodeURIComponent(parsedUrl.pathname.slice(prefix.length));
+      const { data, error } = await supabase.storage
+        .from("portfolios")
+        .createSignedUrl(filePath, PORTFOLIO_IMAGE_URL_TTL_SECONDS);
+
+      if (error) {
+        throw new Error(`Gagal membuat URL foto portofolio: ${error.message}`);
+      }
+
+      return data.signedUrl;
+    }),
+  );
+};
+
 export const uploadImageToSupabase = async (
   file,
   bucketName = "portfolios",

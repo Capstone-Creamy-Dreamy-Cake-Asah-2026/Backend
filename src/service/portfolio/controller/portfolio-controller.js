@@ -5,10 +5,16 @@ import CacheService from "../../cache/redis-cache.js";
 import {
   uploadMultipleImagesToSupabase,
   deleteImagesFromSupabase,
+  getPortfolioImageUrls,
 } from "../../../utils/storage.js";
 import portfolioRepositories from "../repositories/portfolio-repositories.js";
 
 const cacheService = new CacheService();
+
+const withSignedPortfolioImages = async (portfolio) => ({
+  ...portfolio,
+  image_url: JSON.stringify(await getPortfolioImageUrls(portfolio.image_url)),
+});
 
 export const addPortfolio = async (req, res, next) => {
   try {
@@ -20,7 +26,7 @@ export const addPortfolio = async (req, res, next) => {
       flavor,
       completionDate,
       realizedPrice,
-      visibilityStatus,
+      visibilityStatus = "published",
     } = req.body;
 
     if (!req.files || req.files.length === 0) {
@@ -51,28 +57,46 @@ export const addPortfolio = async (req, res, next) => {
 };
 
 export const getCategories = async (req, res, next) => {
-  const categories = await catalogRepositories.getCategories();
-  return response(res, 200, "Categories berhasil ditampilkan", categories);
+  try {
+    const categories = await catalogRepositories.getCategories();
+    return response(res, 200, "Categories berhasil ditampilkan", categories);
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const getPortfolios = async (req, res, next) => {
-  const { category } = req.query;
-  let portfolios = await portfolioRepositories.getPortfolios();
-  if (category) {
-    portfolios = portfolios.filter(
-      (portfolio) => portfolio.category_id === category,
-    );
+  try {
+    const { category } = req.query;
+    let portfolios = await portfolioRepositories.getPortfolios();
+    if (category) {
+      portfolios = portfolios.filter(
+        (portfolio) => portfolio.category_id === category,
+      );
+    }
+    portfolios = await Promise.all(portfolios.map(withSignedPortfolioImages));
+    return response(res, 200, "Produk berhasil ditampilkkan", portfolios);
+  } catch (error) {
+    next(error);
   }
-  return response(res, 200, "Produk berhasil ditampilkkan", portfolios);
 };
 
 export const getPortfolioDetails = async (req, res, next) => {
-  const { id } = req.params;
-  const portfolios = await portfolioRepositories.getPortfolioDetails(id);
-  if (!portfolios) {
-    return next(new InvariantError("Portfolio tidak ditemukan"));
+  try {
+    const { id } = req.params;
+    const portfolios = await portfolioRepositories.getPortfolioDetails(id);
+    if (!portfolios) {
+      return next(new InvariantError("Portfolio tidak ditemukan"));
+    }
+    return response(
+      res,
+      200,
+      "Produk berhasil ditampilkkan",
+      await withSignedPortfolioImages(portfolios),
+    );
+  } catch (error) {
+    next(error);
   }
-  return response(res, 200, "Produk berhasil ditampilkkan", portfolios);
 };
 
 export const editPortfolio = async (req, res, next) => {
@@ -82,9 +106,11 @@ export const editPortfolio = async (req, res, next) => {
       name,
       categoryId,
       cakeTypeSpec,
+      baseCake,
+      flavor,
       completionDate,
       realizedPrice,
-      visibilityStatus,
+      visibilityStatus = "published",
     } = req.body;
 
     const existingPortfolio = await portfolioRepositories.getPortfolioById(id);
@@ -113,6 +139,8 @@ export const editPortfolio = async (req, res, next) => {
       name,
       categoryId,
       cakeTypeSpec,
+      baseCake,
+      flavor,
       completionDate,
       realizedPrice,
       finalImageUrls,
@@ -151,6 +179,15 @@ export const deletePortfolio = async (req, res, next) => {
     await portfolioRepositories.deletePortfolioById(id);
 
     return response(res, 200, "Portofolio dan foto terkait berhasil dihapus");
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getPortfolioOptions = async (req, res, next) => {
+  try {
+    const options = await portfolioRepositories.getPortfolioFormOptions();
+    return response(res, 200, "Opsi portofolio berhasil ditampilkan", options);
   } catch (error) {
     next(error);
   }

@@ -15,13 +15,20 @@ class PortfolioRepositories {
     completionDate,
     realizedPrice,
     imageUrls,
-    visibilityStatus,
+    visibilityStatus = "published",
   ) {
     const portfolioId = uuidv4();
     const createdAt = new Date().toISOString();
     const updatedAt = createdAt;
+    const imageUrlValue =
+      typeof imageUrls === "string" ? imageUrls : JSON.stringify(imageUrls);
+
     const query = {
-      text: `INSERT INTO portfolios(id, name, category_id, cake_type_spec, base_cake, flavor, completion_date, realized_price, image_url, visibility_status, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, name`,
+      text: `INSERT INTO portfolios(
+        id, name, category_id, cake_type_spec, base_cake, flavor,
+        completion_date, realized_price, image_url, visibility_status, created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      RETURNING *`,
       values: [
         portfolioId,
         name,
@@ -31,7 +38,7 @@ class PortfolioRepositories {
         flavor,
         completionDate,
         realizedPrice,
-        imageUrls,
+        imageUrlValue,
         visibilityStatus,
         createdAt,
         updatedAt,
@@ -46,13 +53,16 @@ class PortfolioRepositories {
     name,
     categoryId,
     cakeTypeSpec,
+    baseCake,
+    flavor,
     completionDate,
     realizedPrice,
     imageUrls,
-    visibilityStatus,
+    visibilityStatus = "published",
   ) {
     const updatedAt = new Date().toISOString();
-    const imageUrlValue = JSON.stringify(imageUrls);
+    const imageUrlValue =
+      typeof imageUrls === "string" ? imageUrls : JSON.stringify(imageUrls);
 
     const query = {
       text: `
@@ -61,18 +71,22 @@ class PortfolioRepositories {
         name = $1,
         category_id = $2,
         cake_type_spec = $3,
-        completion_date = $4,
-        realized_price = $5,
-        image_url = $6,
-        visibility_status = $7,
-        updated_at = $8
-      WHERE id = $9
-      RETURNING id, name, image_url, updated_at
+        base_cake = $4,
+        flavor = $5,
+        completion_date = $6,
+        realized_price = $7,
+        image_url = $8,
+        visibility_status = $9,
+        updated_at = $10
+      WHERE id = $11
+      RETURNING *
     `,
       values: [
         name,
         categoryId,
         cakeTypeSpec,
+        baseCake,
+        flavor,
         completionDate,
         realizedPrice,
         imageUrlValue,
@@ -88,7 +102,11 @@ class PortfolioRepositories {
 
   async getPortfolios() {
     const query = {
-      text: `SELECT id, name, cake_type_spec, completion_date, image_url FROM portfolios`,
+      text: `SELECT
+        id, name, category_id, cake_type_spec, base_cake, flavor,
+        completion_date, realized_price, image_url, visibility_status, created_at
+      FROM portfolios
+      ORDER BY created_at DESC`,
     };
     const results = await this.pool.query(query);
     return results.rows;
@@ -105,7 +123,10 @@ class PortfolioRepositories {
 
   async getPortfolioDetails(id) {
     const query = {
-      text: `SELECT id, name, category_id, cake_type_spec, completion_date, realized_price, image_url, visibility_status FROM portfolios WHERE id = $1`,
+      text: `SELECT
+        id, name, category_id, cake_type_spec, base_cake, flavor,
+        completion_date, realized_price, image_url, visibility_status
+      FROM portfolios WHERE id = $1`,
       values: [id],
     };
     const results = await this.pool.query(query);
@@ -120,5 +141,37 @@ class PortfolioRepositories {
     const result = await this.pool.query(query);
     return result.rows[0];
   }
+
+  async getCategories() {
+    const query = {
+      text: `SELECT id, name FROM categories ORDER BY name ASC`,
+    };
+    const results = await this.pool.query(query);
+    return results.rows;
+  }
+
+  async getPortfolioFormOptions() {
+    const [categoriesRes, productsRes, variantsRes, optionsRes] =
+      await Promise.all([
+        this.pool.query(`SELECT id, name FROM categories ORDER BY name ASC`),
+        this.pool.query(
+          `SELECT id, name, category_id FROM products WHERE is_active = TRUE ORDER BY name ASC`,
+        ),
+        this.pool.query(
+          `SELECT id, product_id, variant_name, size_spec, base_price FROM product_variants WHERE is_active = TRUE ORDER BY variant_name ASC`,
+        ),
+        this.pool.query(
+          `SELECT id, option_group, name, additional_price FROM customization_options ORDER BY option_group ASC, name ASC`,
+        ),
+      ]);
+
+    return {
+      categories: categoriesRes.rows,
+      products: productsRes.rows,
+      variants: variantsRes.rows,
+      customizationOptions: optionsRes.rows,
+    };
+  }
 }
+
 export default new PortfolioRepositories();
