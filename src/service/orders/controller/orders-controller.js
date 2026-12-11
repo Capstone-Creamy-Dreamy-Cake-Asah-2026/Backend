@@ -13,6 +13,7 @@ import {
 import response from "../../../utils/response.js";
 import CacheService from "../../cache/redis-cache.js";
 import { uploadMultipleImagesToSupabase } from "../../../utils/storage.js";
+import { sendOrderLifecycleEmail } from "../../../utils/mailer.js";
 
 const cacheService = new CacheService();
 
