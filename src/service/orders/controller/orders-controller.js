@@ -253,6 +253,23 @@ export const addOrders = async (req, res, next) => {
       items,
     });
 
+    const orderCode = orders?.order_code || orders?.id;
+    if (email && orderCode) {
+      sendOrderLifecycleEmail({
+        stage: "ORDER_CREATED",
+        to: email,
+        customerName: name,
+        customerPhone: phone,
+        orderCode,
+        deliveryDate,
+        deliveryTime,
+        deliveryMethod,
+        totalAmount: calculatedTotalAmount,
+      }).catch((err) => {
+        console.error("Gagal mengirim email ID pesanan:", err.message);
+      });
+    }
+
     return response(res, 201, "Orders berhasil ditambahkan", orders);
   } catch (error) {
     next(error);
@@ -273,7 +290,36 @@ export const editOrder = async (req, res, next) => {
       throw new InvariantError("Gagal memperbarui pesanan");
     }
 
-    return response(res, 200, "Portofolio berhasil diperbarui", updatedOrder);
+    // Ambil detail lengkap pesanan untuk dikirim bersama PDF Invoice Tagihan (Fase 2)
+    const detail = await orderRepositories.getOrderTransactionById(id);
+    const recipientEmail = detail?.email || detail?.customer_email;
+    const orderCode = detail?.order_code || updatedOrder?.order_code || id;
+
+    if (recipientEmail && orderCode) {
+      sendOrderLifecycleEmail({
+        stage: "PRICE_CONFIRMED",
+        to: recipientEmail,
+        customerName: detail?.full_name || detail?.customer_name,
+        customerPhone: detail?.phone,
+        orderCode,
+        orderDate: detail?.created_at
+          ? new Date(detail.created_at).toLocaleDateString("id-ID")
+          : "-",
+        deliveryDate: detail?.delivery_date,
+        deliveryTime: detail?.delivery_time,
+        deliveryMethod: detail?.delivery_method,
+        items: detail?.items || [],
+        subtotalAmount: detail?.subtotal_amount,
+        shippingFee: detail?.shipping_fee,
+        additionalFee: detail?.additional_fee ?? additionalFee,
+        additionalFeeReason: detail?.additional_fee_reason,
+        totalAmount: detail?.total_amount ?? updatedOrder?.total_amount,
+      }).catch((err) => {
+        console.error("Gagal mengirim email konfirmasi harga:", err.message);
+      });
+    }
+
+    return response(res, 200, "Pesanan berhasil diperbarui", updatedOrder);
   } catch (error) {
     next(error);
   }

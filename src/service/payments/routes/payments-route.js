@@ -3,6 +3,7 @@ import validate from "../../../middlewares/validator.js";
 import {
   handleMidtransNotification,
   createOrderPayment,
+  refreshOrderPaymentStatus,
 } from "../controller/payments-controller.js";
 import {
   CreatePaymentPayloadSchema,
@@ -13,6 +14,10 @@ const router = express.Router();
 
 // Endpoint webhook/notification dari Midtrans
 router.post("/orders/:orderId/payments", createOrderPayment);
+router.post(
+  "/orders/:orderId/payments/refresh",
+  refreshOrderPaymentStatus,
+);
 router.post("/payments/notification", handleMidtransNotification);
 
 export default router;

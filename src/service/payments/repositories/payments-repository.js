@@ -9,6 +9,7 @@ class PaymentRepositories {
   async createPayment({
     orderId,
     paymentGateway = "midtrans",
+    gatewayTransactionId = null,
     paymentUrl = null,
     amount,
     paymentStatus = "pending",
@@ -20,15 +21,16 @@ class PaymentRepositories {
     const query = {
       text: `
         INSERT INTO payments (
-          id, order_id, payment_gateway, payment_url, amount, 
-          payment_status, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          id, order_id, payment_gateway, gateway_transaction_id, payment_url,
+          amount, payment_status, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         RETURNING id, order_id, payment_gateway, payment_url, amount, payment_status, created_at
       `,
       values: [
         id,
         orderId,
         paymentGateway,
+        gatewayTransactionId,
         paymentUrl,
         amount,
         paymentStatus,
@@ -41,8 +43,10 @@ class PaymentRepositories {
     return result.rows[0];
   }
 
-  // 2. UPDATE STATUS PEMBAYARAN DARI MIDTRANS WEBHOOK / NOTIFICATION
-  async updatePaymentStatusByOrderCode({
+  // Update the matching Midtrans attempt; retain order-code matching for legacy transactions.
+  async updatePaymentStatus({
+    paymentId = null,
+    gatewayOrderId,
     orderCode,
     gatewayTransactionId,
     paymentMethod,
@@ -59,7 +63,12 @@ class PaymentRepositories {
           paid_at = $4,
           updated_at = NOW()
         FROM orders o
-        WHERE p.order_id = o.id AND o.order_code = $5
+        WHERE p.order_id = o.id
+          AND (
+            ($5::uuid IS NOT NULL AND p.id = $5::uuid)
+            OR p.gateway_transaction_id = $6
+            OR ($6 = $7 AND o.order_code = $7)
+          )
         RETURNING p.id, p.order_id, p.payment_status, p.payment_method, p.paid_at
       `,
       values: [
@@ -67,6 +76,8 @@ class PaymentRepositories {
         paymentMethod,
         paymentStatus,
         paidAt,
+        paymentId,
+        gatewayOrderId,
         orderCode,
       ],
     };

@@ -1,0 +1,197 @@
+import nodemailer from "nodemailer";
+import { generateInvoicePdfBuffer } from "./invoicePdf.js";
+
+const smtpPort = Number(process.env.SMTP_PORT || 465);
+const smtpUser = process.env.SMTP_USER;
+const smtpPass = process.env.SMTP_PASS;
+
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || "smtp.gmail.com",
+  port: smtpPort,
+  secure: smtpPort === 465,
+  auth: {
+    user: smtpUser,
+    pass: smtpPass,
+  },
+});
+
+function formatRupiah(amount) {
+  return `Rp${Number(amount || 0).toLocaleString("id-ID")}`;
+}
+
+/**
+ * stage:
+ * - "ORDER_CREATED"   : Email ID Pesanan saat form berhasil disubmit (tanpa PDF invoice)
+ * - "PRICE_CONFIRMED" : Email konfirmasi harga final + lampiran PDF Tagihan
+ * - "PAYMENT_PAID"    : Email bukti pembayaran + lampiran PDF Invoice Lunas
+ */
+export async function sendOrderLifecycleEmail({
+  stage = "ORDER_CREATED",
+  to,
+  customerName,
+  customerPhone,
+  orderCode,
+  orderDate,
+  deliveryDate,
+  deliveryTime,
+  deliveryMethod,
+  items = [],
+  subtotalAmount = 0,
+  optionsAmount = 0,
+  shippingFee = 0,
+  additionalFee = 0,
+  additionalFeeReason = "",
+  totalAmount = 0,
+}) {
+  if (!to) {
+    throw new Error(`Alamat penerima email tidak tersedia untuk tahap ${stage}`);
+  }
+  if (!smtpUser || !smtpPass) {
+    throw new Error("Konfigurasi email belum lengkap: SMTP_USER dan SMTP_PASS wajib diisi");
+  }
+
+  const baseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(
+    /\/+$/,
+    "",
+  );
+  const trackUrl = `${baseUrl}/lacak?code=${encodeURIComponent(orderCode)}`;
+  const isLocalhost = /localhost|127\.0\.0\.1/.test(baseUrl);
+
+  const stageConfig = {
+    ORDER_CREATED: {
+      subject: `Konfirmasi Pesanan ${orderCode} - Creamy Dreamy Cake`,
+      heading: `Halo, ${customerName || "Pelanggan"}`,
+      intro:
+        "Pesanan custom cake kamu sudah kami terima di sistem <strong>Creamy Dreamy Cake</strong>. Tim studio kami sedang meninjau detail desainmu untuk mengonfirmasi harga final.",
+      badge: "Menunggu Konfirmasi Harga Studio",
+      ctaLabel: "Lacak Status Pesanan",
+      attachPdf: false,
+      isPaid: false,
+    },
+    PRICE_CONFIRMED: {
+      subject: `Rincian Tagihan Pesanan ${orderCode} - Creamy Dreamy Cake`,
+      heading: `Harga Pesananmu Sudah Dikonfirmasi`,
+      intro:
+        "Tim studio telah menyelesaikan peninjauan desain pesananmu. Berikut rincian harga final (dokumen PDF Tagihan terlampir) dan silakan lanjutkan ke proses pembayaran:",
+      badge: "Menunggu Pembayaran",
+      ctaLabel: "Bayar dan Lihat Detail Pesanan",
+      attachPdf: true,
+      isPaid: false,
+    },
+    PAYMENT_PAID: {
+      subject: `Bukti Pembayaran Lunas ${orderCode} - Creamy Dreamy Cake`,
+      heading: `Pembayaran Berhasil Diterima`,
+      intro:
+        "Terima kasih, pembayaran untuk pesananmu sudah lunas dan pesananmu kini masuk jadwal produksi studio kami. Bukti invoice lunas terlampir dalam format PDF.",
+      badge: "LUNAS",
+      ctaLabel: "Pantau Progres Pesanan",
+      attachPdf: true,
+      isPaid: true,
+    },
+  };
+
+  const cfg = stageConfig[stage] || stageConfig.ORDER_CREATED;
+  const attachments = [];
+
+  if (cfg.attachPdf) {
+    const pdfBuffer = await generateInvoicePdfBuffer({
+      orderCode,
+      orderDate,
+      deliveryDate,
+      deliveryTime,
+      deliveryMethod,
+      customerName,
+      customerEmail: to,
+      customerPhone,
+      items,
+      subtotalAmount,
+      optionsAmount,
+      shippingFee,
+      additionalFee,
+      additionalFeeReason,
+      totalAmount,
+      paymentStatus: cfg.badge,
+      isPaid: cfg.isPaid,
+    });
+
+    attachments.push({
+      filename: `${cfg.isPaid ? "Invoice-Lunas" : "Tagihan"}-${orderCode}.pdf`,
+      content: pdfBuffer,
+      contentType: "application/pdf",
+    });
+  }
+
+  const scheduleText = `${deliveryDate || "-"}${deliveryTime ? ` (${deliveryTime})` : ""}`;
+  const priceLabel =
+    stage === "ORDER_CREATED" ? "Estimasi Awal" : "Total Tagihan";
+  const formattedPrice = formatRupiah(totalAmount);
+
+  // Plain-text fallback agar tidak dianggap spam oleh Gmail
+  const plainText = [
+    cfg.heading,
+    "",
+    cfg.intro.replace(/<[^>]+>/g, ""),
+    "",
+    `ID / Kode Pesanan: ${orderCode}`,
+    `Status: ${cfg.badge}`,
+    `Jadwal Ambil / Kirim: ${scheduleText}`,
+    `${priceLabel}: ${formattedPrice}`,
+    "",
+    `Lacak pesanan di halaman Lacak Pesanan website Creamy Dreamy Cake dengan kode: ${orderCode}`,
+    ...(!isLocalhost ? [`Tautan langsung: ${trackUrl}`] : []),
+    "",
+    "Salam hangat,",
+    "Creamy Dreamy Cake Studio",
+  ].join("\n");
+
+  await transporter.sendMail({
+    from: `"Creamy Dreamy Cake" <${smtpUser}>`,
+    replyTo: smtpUser,
+    to,
+    subject: cfg.subject,
+    text: plainText,
+    html: `
+      <div style="font-family: Arial, Helvetica, sans-serif; max-width: 540px; margin: 0 auto; color: #6B1D2F; background: #FFF7F8; padding: 24px; border-radius: 16px; border: 1px solid #F3C6CF;">
+        <h2 style="margin-top: 0; font-size: 20px;">${cfg.heading}</h2>
+        <p style="font-size: 14px; line-height: 1.6; margin-bottom: 16px;">${cfg.intro}</p>
+
+        <div style="background: #FFFFFF; border: 1px dashed #6B1D2F; border-radius: 12px; padding: 16px; margin: 18px 0; text-align: center;">
+          <p style="margin: 0; font-size: 12px; color: #9E3B50;">ID / Kode Pesanan</p>
+          <p style="margin: 6px 0; font-size: 22px; font-weight: bold; letter-spacing: 1px;">${orderCode}</p>
+          <span style="display: inline-block; background: #FCECEF; color: #6B1D2F; font-size: 12px; font-weight: bold; padding: 4px 12px; border-radius: 999px;">
+            ${cfg.badge}
+          </span>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 18px;">
+          <tr>
+            <td style="padding: 6px 0; color: #9E3B50;">Jadwal Ambil / Kirim</td>
+            <td style="padding: 6px 0; text-align: right; font-weight: bold;">${scheduleText}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #9E3B50;">${priceLabel}</td>
+            <td style="padding: 6px 0; text-align: right; font-weight: bold;">${formattedPrice}</td>
+          </tr>
+        </table>
+
+        ${
+          isLocalhost
+            ? `<p style="font-size: 13px; color: #9E3B50; text-align: center; margin: 18px 0 8px;">
+                Masukkan kode <strong>${orderCode}</strong> pada menu <strong>Lacak Pesanan</strong> untuk memantau status pesananmu.
+              </p>`
+            : `<p style="text-align: center; margin: 22px 0 8px;">
+                <a href="${trackUrl}" style="background: #6B1D2F; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 999px; font-weight: bold; font-size: 14px; display: inline-block;">
+                  ${cfg.ctaLabel}
+                </a>
+              </p>`
+        }
+
+        <hr style="border: none; border-top: 1px solid #F3C6CF; margin: 20px 0 12px;" />
+        <p style="margin: 0; font-size: 12px; color: #9E3B50; text-align: center;">
+          Creamy Dreamy Cake &bull; Custom Cake Studio
+        </p>
+      </div>
+    `,
+    attachments,
+  });
+}
