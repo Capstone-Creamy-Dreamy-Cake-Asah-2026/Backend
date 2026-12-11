@@ -222,9 +222,20 @@ class DashboardRepository {
           COALESCE(o.customer_name, c.full_name, 'Pelanggan') AS customer_name,
           COALESCE(
             (
-              SELECT STRING_AGG(DISTINCT pv.variant_name, ', ')
+              SELECT STRING_AGG(
+                CASE
+                  WHEN pv.variant_name IS NULL OR pv.variant_name = '' THEN COALESCE(p.name, 'Custom Cake')
+                  WHEN p.name IS NULL OR p.name = '' THEN pv.variant_name
+                  WHEN LOWER(pv.variant_name) LIKE '%' || LOWER(p.name) || '%' THEN pv.variant_name
+                  WHEN LOWER(pv.variant_name) = 'standar' THEN p.name
+                  ELSE p.name || ' (' || pv.variant_name || ')'
+                END || CASE WHEN oi.quantity > 1 THEN ' ×' || oi.quantity ELSE '' END,
+                ', '
+                ORDER BY oi.created_at ASC
+              )
               FROM order_items oi
-              JOIN product_variants pv ON pv.id = oi.variant_id
+              LEFT JOIN products p ON p.id = oi.product_id
+              LEFT JOIN product_variants pv ON pv.id = oi.variant_id
               WHERE oi.order_id = o.id
             ),
             'Custom Cake'

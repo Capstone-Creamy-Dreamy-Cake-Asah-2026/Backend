@@ -8,6 +8,7 @@ const itemSchema = Joi.object({
   quantity: Joi.number().integer().min(1).required(),
   dominantColor: Joi.string().allow(null, ""),
   cakeText: Joi.string().allow(null, ""),
+  referenceImageUrl: Joi.string().allow(null, "").optional(),
   aiEstimatedPrice: Joi.number().allow(null),
   unitPrice: Joi.number().precision(2).required(),
   subtotal: Joi.number().precision(2).required(),
@@ -114,5 +115,18 @@ export const AddOrderPayloadSchema = Joi.object({
 });
 
 export const EditOrderPayloadSchema = Joi.object({
-  additionalFee: Joi.number().required(),
-});
+  basePrice: Joi.number().min(0).optional(),
+  additionalFee: Joi.number().min(0).optional(),
+  orderStatus: Joi.string()
+    .valid(
+      "pending_confirmation",
+      "confirmed",
+      "pending_payment",
+      "in_production",
+      "ready",
+      "shipped",
+      "completed",
+      "cancelled",
+    )
+    .optional(),
+}).min(1);
