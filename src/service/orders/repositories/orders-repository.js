@@ -62,6 +62,7 @@ class OrderRepositories {
     totalAmount,
     customerNotes,
     additionalFee = 0,
+    additionalFeeReason = null,
     items = [],
   }) {
     const client = await this.pool.connect();
@@ -81,8 +82,8 @@ class OrderRepositories {
           id, order_code, customer_id, customer_name, delivery_date, delivery_time, 
           delivery_method, delivery_address, occasion_type, order_status, 
           subtotal_amount, shipping_fee, total_amount, customer_notes, 
-          created_at, updated_at, additional_fee
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+          created_at, updated_at, additional_fee, additional_fee_reason
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
         RETURNING id, order_code, order_status, subtotal_amount, shipping_fee, total_amount, created_at
       `,
         values: [
@@ -103,6 +104,7 @@ class OrderRepositories {
           createdAt,
           updatedAt,
           additionalFee,
+          additionalFeeReason,
         ],
       };
 
