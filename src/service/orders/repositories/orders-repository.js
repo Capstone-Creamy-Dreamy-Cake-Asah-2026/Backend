@@ -222,8 +222,10 @@ class OrderRepositories {
       text: `
       SELECT
         o.id,
+        o.customer_id,
         o.order_code,
         o.order_status,
+        o.occasion_type,
         TO_CHAR(o.delivery_date, 'YYYY-MM-DD') AS delivery_date_iso,
         TO_CHAR(o.delivery_date, 'DD Month YYYY') AS delivery_date,
         o.delivery_time,
@@ -427,7 +429,8 @@ class OrderRepositories {
       const optionsTotal = Number(optionsRes.rows[0]?.options_total || 0);
 
       const itemsUnitSum = items.reduce(
-        (sum, it) => sum + Number(it.unit_price || 0) * Number(it.quantity || 1),
+        (sum, it) =>
+          sum + Number(it.unit_price || 0) * Number(it.quantity || 1),
         0,
       );
       const currentBaseWithOptions = itemsUnitSum + optionsTotal;

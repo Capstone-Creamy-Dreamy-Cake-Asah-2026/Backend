@@ -5,6 +5,7 @@ import orderRepositories from "../repositories/orders-repository.js";
 import productRepositories from "../../products/repositories/products-repositories.js";
 import customizationOptionRepositories from "../../customization-options/repositories/customization-option-repositories.js";
 import customerRepositories from "../../customers/repositories/customer-repositories.js";
+import retentionRepository from "../../retentions/repositories/retention-repository.js";
 import {
   AuthorizationError,
   InvariantError,
@@ -17,11 +18,54 @@ import { sendOrderLifecycleEmail } from "../../../utils/mailer.js";
 
 const cacheService = new CacheService();
 
-//  const { category } = req.query;
-//   let products = await productRepositories.getProducts();
-//   if (category) {
-//     products = products.filter((product) => product.category_id === category);
-//   }
+const MONTH_NAME_MAP = {
+  january: 0,
+  januari: 0,
+  february: 1,
+  februari: 1,
+  march: 2,
+  maret: 2,
+  april: 3,
+  may: 4,
+  mei: 4,
+  june: 5,
+  juni: 5,
+  july: 6,
+  juli: 6,
+  august: 7,
+  agustus: 7,
+  september: 8,
+  october: 9,
+  oktober: 9,
+  november: 10,
+  december: 11,
+  desember: 11,
+};
+
+function parseOrderDeliveryDate(rawDate) {
+  if (!rawDate) return null;
+  if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+    return rawDate;
+  }
+
+  const direct = new Date(rawDate);
+  if (!Number.isNaN(direct.getTime())) return direct;
+
+  // Fallback jika format berasal dari TO_CHAR('DD Month YYYY')
+  const match = String(rawDate)
+    .trim()
+    .match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+  if (match) {
+    const day = Number(match[1]);
+    const monthIndex = MONTH_NAME_MAP[match[2].toLowerCase()];
+    const year = Number(match[3]);
+    if (monthIndex !== undefined) {
+      return new Date(year, monthIndex, day);
+    }
+  }
+
+  return null;
+}
 
 export const getOrders = async (req, res, next) => {
   try {
@@ -325,12 +369,16 @@ export const editOrder = async (req, res, next) => {
     const isOrderReady =
       orderStatus === "ready" && existingOrder.order_status !== "ready";
 
+    const isOrderCompleted =
+      orderStatus === "completed" && existingOrder.order_status !== "completed";
+
     const emailStage = isPriceConfirmation
       ? "PRICE_CONFIRMED"
       : isOrderReady
         ? "ORDER_READY"
         : null;
 
+    // 1. Kirim email notifikasi (Konfirmasi Harga / Pesanan Siap Diambil)
     if (emailStage) {
       const detail = await orderRepositories.getOrderTransactionById(id);
       const recipientEmail = detail?.customer_email;
@@ -358,6 +406,59 @@ export const editOrder = async (req, res, next) => {
         }).catch((err) => {
           console.error(`Gagal mengirim email (${emailStage}):`, err.message);
         });
+      }
+    }
+    
+    if (isOrderCompleted) {
+      try {
+        const customerId =
+          updatedOrder?.customer_id || existingOrder?.customer_id;
+        const baseDeliveryDate = parseOrderDeliveryDate(
+          updatedOrder?.delivery_date || existingOrder?.delivery_date,
+        );
+
+        if (!customerId || !baseDeliveryDate) {
+          console.warn(
+            "Retention reminder dilewati karena data tidak lengkap:",
+            {
+              orderId: id,
+              customerId,
+              deliveryDate:
+                updatedOrder?.delivery_date || existingOrder?.delivery_date,
+            },
+          );
+        } else {
+          const settings = await retentionRepository.getRetentionSettings();
+          const sendBeforeDays = Number(settings?.send_before_days ?? 7);
+
+          const scheduledDateObj = new Date(baseDeliveryDate);
+          scheduledDateObj.setFullYear(scheduledDateObj.getFullYear() + 1);
+          scheduledDateObj.setDate(scheduledDateObj.getDate() - sendBeforeDays);
+
+          const yyyy = scheduledDateObj.getFullYear();
+          const mm = String(scheduledDateObj.getMonth() + 1).padStart(2, "0");
+          const dd = String(scheduledDateObj.getDate()).padStart(2, "0");
+
+          await retentionRepository.createRetentionReminder({
+            customerId,
+            sourceOrderId: id,
+            occasionName:
+              updatedOrder?.occasion_type ||
+              existingOrder?.occasion_type ||
+              "Momen Spesial",
+            scheduledDate: `${yyyy}-${mm}-${dd}`,
+            channel: settings?.channel || "email",
+            messageTemplate: settings?.message_template || "",
+            emailStatus: "pending",
+            adminFollowupStatus: "pending",
+            sentAt: null,
+          });
+        }
+      } catch (retentionErr) {
+        console.error(
+          "Gagal menjadwalkan retention reminder:",
+          retentionErr.message,
+        );
       }
     }
 

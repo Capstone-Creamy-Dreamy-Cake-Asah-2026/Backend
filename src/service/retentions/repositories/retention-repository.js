@@ -139,23 +139,45 @@ class RetentionRepository {
     channel,
     messageTemplate,
   }) {
-    const query = {
+    const existing = await this.getRetentionSettings();
+
+    if (existing?.id) {
+      const updateQuery = {
+        text: `
+          UPDATE retention_settings
+          SET
+            send_before_days = $1,
+            send_time = $2,
+            channel = $3,
+            message_template = $4,
+            updated_at = NOW()
+          WHERE id = $5
+          RETURNING *
+        `,
+        values: [
+          sendBeforeDays,
+          sendTime,
+          channel,
+          messageTemplate,
+          existing.id,
+        ],
+      };
+      const res = await this.pool.query(updateQuery);
+      return res.rows[0];
+    }
+
+    const insertQuery = {
       text: `
-      INSERT INTO retention_settings (id, send_before_days, send_time, channel, message_template, created_at, updated_at)
-      VALUES (gen_random_uuid(), $1, $2, $3, $4, NOW(), NOW())
-      ON CONFLICT (id) DO UPDATE
-      SET 
-        send_before_days = EXCLUDED.send_before_days,
-        send_time = EXCLUDED.send_time,
-        channel = EXCLUDED.channel,
-        message_template = EXCLUDED.message_template,
-        updated_at = NOW()
-      RETURNING *
-    `,
+        INSERT INTO retention_settings (
+          id, send_before_days, send_time, channel, message_template, created_at, updated_at
+        )
+        VALUES (gen_random_uuid(), $1, $2, $3, $4, NOW(), NOW())
+        RETURNING *
+      `,
       values: [sendBeforeDays, sendTime, channel, messageTemplate],
     };
-    const result = await this.pool.query(query);
-    return result.rows[0];
+    const res = await this.pool.query(insertQuery);
+    return res.rows[0];
   }
 
   // Ambil Agregasi Statistik Card UI
