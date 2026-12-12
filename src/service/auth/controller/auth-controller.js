@@ -126,18 +126,3 @@ export const logout = async (req, res, next) => {
   return response(res, 200, "Refresh token berhasil dihapus");
 };
 
-export const adminProfile = async (req, res, next) => {
-  const { adminId } = req.params;
-  const cachedUser = await cacheService.get(`user:${adminId}`);
-  if (cachedUser) {
-    res.setHeader("X-Data-Source", "cache");
-    return response(res, 200, "Akun ditemukan (cache)", cachedUser);
-  }
-  const user = await authRepositories.getAdminById(adminId);
-  if (!user) {
-    return next(new NotFoundError("Akun tidak ditemukan"));
-  }
-  await cacheService.set(`user:${adminId}`, user);
-  res.setHeader("X-Data-Source", "database");
-  return response(res, 200, "Akun ditemukan", user);
-};

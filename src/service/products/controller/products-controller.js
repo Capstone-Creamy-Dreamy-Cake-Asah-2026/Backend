@@ -5,9 +5,6 @@ import {
   NotFoundError,
 } from "../../../exceptions/index.js";
 import response from "../../../utils/response.js";
-import CacheService from "../../cache/redis-cache.js";
-
-const cacheService = new CacheService();
 
 export const getProducts = async (req, res, next) => {
   const { category } = req.query;

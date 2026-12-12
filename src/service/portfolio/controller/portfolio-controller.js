@@ -1,7 +1,6 @@
 import catalogRepositories from "../repositories/portfolio-repositories.js";
 import { InvariantError, NotFoundError } from "../../../exceptions/index.js";
 import response from "../../../utils/response.js";
-import CacheService from "../../cache/redis-cache.js";
 import {
   uploadMultipleImagesToSupabase,
   deleteImagesFromSupabase,
@@ -9,7 +8,6 @@ import {
 } from "../../../utils/storage.js";
 import portfolioRepositories from "../repositories/portfolio-repositories.js";
 
-const cacheService = new CacheService();
 
 const withSignedPortfolioImages = async (portfolio) => ({
   ...portfolio,

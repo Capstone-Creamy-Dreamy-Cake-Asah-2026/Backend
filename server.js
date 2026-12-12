@@ -1,8 +1,12 @@
-import server from "./src/server.js/index.js";
+import server from "./src/server/index.js";
 
-const host = process.env.HOST;
-const port = process.env.PORT;
+const host = process.env.HOST || "localhost";
+const port = process.env.PORT || 5000;
 
-server.listen(port, () => {
-  console.log(`Server berjalan di http://${host}:${port}`);
-});
+if (process.env.VERCEL !== "1") {
+  server.listen(port, () => {
+    console.log(`Server berjalan di http://${host}:${port}`);
+  });
+}
+
+export default server;

@@ -66,7 +66,7 @@ export async function sendOrderLifecycleEmail({
       subject: `Konfirmasi Pesanan ${orderCode} - Creamy Dreamy Cake`,
       heading: `Halo, ${customerName || "Pelanggan"}`,
       intro:
-        "Pesanan custom cake kamu sudah kami terima di sistem <strong>Creamy Dreamy Cake</strong>. Tunggu Admin  meninjau detail desainmu untuk mengonfirmasi harga final.",
+        "Pesanan custom cake kamu sudah kami terima di sistem <strong>Creamy Dreamy Cake</strong>. Tunggu Admin meninjau detail desainmu untuk mengonfirmasi harga final.",
       badge: "Menunggu Konfirmasi Harga",
       ctaLabel: "Lacak Status Pesanan",
       attachPdf: false,
@@ -99,6 +99,16 @@ export async function sendOrderLifecycleEmail({
         "Kabar gembira! Pesanan custom cake kamu dari <strong>Creamy Dreamy Cake</strong> sudah selesai dibuat dan siap untuk diambil atau dikirim sesuai jadwal berikut:",
       badge: "Siap Diambil / Dikirim",
       ctaLabel: "Lihat Detail Pengambilan",
+      attachPdf: false,
+      isPaid: true,
+    },
+    ORDER_SHIPPED: {
+      subject: `Pesanan ${orderCode} Sedang Dikirim ke Tujuan - Creamy Dreamy Cake`,
+      heading: `Kuemu Sedang Dalam Perjalanan, ${customerName || "Pelanggan"}!`,
+      intro:
+        "Pesanan custom cake kamu dari <strong>Creamy Dreamy Cake</strong> sudah diserahkan kepada kurir dan sedang menuju ke alamat tujuanmu. Pastikan nomor HP kamu aktif agar kurir mudah menghubungi saat tiba.",
+      badge: "Sedang Dikirim",
+      ctaLabel: "Lacak Pengiriman Pesanan",
       attachPdf: false,
       isPaid: true,
     },
@@ -139,7 +149,7 @@ export async function sendOrderLifecycleEmail({
   const priceLabel =
     stage === "ORDER_CREATED"
       ? "Estimasi Awal"
-      : stage === "ORDER_READY" || stage === "PAYMENT_PAID"
+      : ["ORDER_READY", "ORDER_SHIPPED", "PAYMENT_PAID"].includes(stage)
         ? "Total Pembayaran"
         : "Total Tagihan";
 
@@ -251,7 +261,9 @@ export async function sendRetentionReminderEmail({
     formattedDate ? `Tanggal Pengingat: ${formattedDate}` : null,
     "",
     ...(isLocalhost
-      ? ["Kunjungi website Creamy Dreamy Cake pada menu Custom Kue untuk memesan."]
+      ? [
+          "Kunjungi website Creamy Dreamy Cake pada menu Custom Kue untuk memesan.",
+        ]
       : [`Pesan kue custom sekarang: ${orderUrl}`]),
     "",
     "Salam hangat,",

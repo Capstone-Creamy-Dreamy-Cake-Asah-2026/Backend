@@ -12,11 +12,8 @@ import {
   NotFoundError,
 } from "../../../exceptions/index.js";
 import response from "../../../utils/response.js";
-import CacheService from "../../cache/redis-cache.js";
 import { uploadMultipleImagesToSupabase } from "../../../utils/storage.js";
 import { sendOrderLifecycleEmail } from "../../../utils/mailer.js";
-
-const cacheService = new CacheService();
 
 const MONTH_NAME_MAP = {
   january: 0,
@@ -385,6 +382,9 @@ export const editOrder = async (req, res, next) => {
     const isOrderReady =
       orderStatus === "ready" && existingOrder.order_status !== "ready";
 
+    const isOrderShipped =
+      orderStatus === "shipped" && existingOrder.order_status !== "shipped";
+
     const isOrderCompleted =
       orderStatus === "completed" && existingOrder.order_status !== "completed";
 
@@ -392,7 +392,9 @@ export const editOrder = async (req, res, next) => {
       ? "PRICE_CONFIRMED"
       : isOrderReady
         ? "ORDER_READY"
-        : null;
+        : isOrderShipped
+          ? "ORDER_SHIPPED"
+          : null;
 
     // 1. Kirim email notifikasi (Konfirmasi Harga / Pesanan Siap Diambil)
     if (emailStage) {
