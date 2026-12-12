@@ -2,6 +2,7 @@ import express from "express";
 import validate from "../../../middlewares/validator.js";
 import {
   addOrders,
+  cancelOrder,
   editOrder,
   getOrderAttachment,
   getOrders,
@@ -12,6 +13,7 @@ import {
 import AuthenticateToken from "../../../middlewares/auth.js";
 import {
   AddOrderPayloadSchema,
+  CancelOrderPayloadSchema,
   EditOrderPayloadSchema,
 } from "../validator/orders-validator.js";
 import { uploadMultipleImages } from "../../../middlewares/upload.js";
@@ -27,6 +29,11 @@ router.get(
 );
 router.get("/orders/attachments/:fileName", getOrderAttachment);
 router.get("/orders/track/:orderCode", getOrderTransactionByCode);
+router.put(
+  "/orders/track/:orderCode/cancel",
+  validate(CancelOrderPayloadSchema),
+  cancelOrder,
+);
 router.post(
   "/orders",
   uploadMultipleImages,

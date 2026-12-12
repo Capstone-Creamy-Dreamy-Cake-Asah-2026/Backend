@@ -345,17 +345,33 @@ export const addOrders = async (req, res, next) => {
 export const editOrder = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { basePrice, additionalFee, orderStatus } = req.validated;
+    const { basePrice, additionalFee, orderStatus, cancellationReason } =
+      req.validated;
 
     const existingOrder = await orderRepositories.getOrderTransactionById(id);
     if (!existingOrder) {
       throw new NotFoundError("Pesanan tidak ditemukan");
     }
 
+    if (orderStatus === "cancelled") {
+      if (existingOrder.order_status !== "pending_confirmation") {
+        throw new InvariantError(
+          "Pesanan hanya dapat dibatalkan sebelum dikonfirmasi admin.",
+        );
+      }
+
+      if (!cancellationReason || cancellationReason.trim().length < 3) {
+        throw new InvariantError(
+          "Alasan pembatalan wajib diisi saat menolak pesanan.",
+        );
+      }
+    }
+
     const updatedOrder = await orderRepositories.updateOrderTransaction(id, {
       basePrice,
       additionalFee,
       orderStatus,
+      cancellationReason,
     });
 
     if (!updatedOrder) {
@@ -463,6 +479,43 @@ export const editOrder = async (req, res, next) => {
     }
 
     return response(res, 200, "Pesanan berhasil diperbarui", updatedOrder);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const cancelOrder = async (req, res, next) => {
+  try {
+    const { orderCode } = req.params;
+    const existingOrder =
+      await orderRepositories.getOrderTransactionByCode(orderCode);
+
+    if (!existingOrder) {
+      throw new NotFoundError("Pesanan tidak ditemukan");
+    }
+
+    if (existingOrder.order_status !== "pending_confirmation") {
+      throw new InvariantError(
+        "Pesanan hanya dapat dibatalkan sebelum dikonfirmasi admin.",
+      );
+    }
+
+    const reason =
+      typeof req.validated?.reason === "string"
+        ? req.validated.reason.trim() || null
+        : null;
+    const updatedOrder = await orderRepositories.cancelOrderByCode(
+      orderCode,
+      reason,
+    );
+
+    if (!updatedOrder) {
+      throw new InvariantError(
+        "Pesanan tidak dapat dibatalkan pada status saat ini.",
+      );
+    }
+
+    return response(res, 200, "Pesanan berhasil dibatalkan", updatedOrder);
   } catch (error) {
     next(error);
   }

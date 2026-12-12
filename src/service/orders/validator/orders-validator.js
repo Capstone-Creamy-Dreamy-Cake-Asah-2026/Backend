@@ -129,4 +129,9 @@ export const EditOrderPayloadSchema = Joi.object({
       "cancelled",
     )
     .optional(),
+  cancellationReason: Joi.string().trim().min(3).max(500).optional(),
 }).min(1);
+
+export const CancelOrderPayloadSchema = Joi.object({
+  reason: Joi.string().trim().max(500).allow("", null).optional(),
+});

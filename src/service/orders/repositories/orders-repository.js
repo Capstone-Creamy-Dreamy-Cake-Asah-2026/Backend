@@ -235,6 +235,7 @@ class OrderRepositories {
         o.shipping_fee,
         o.additional_fee,
         o.additional_fee_reason,
+        o.cancellation_reason,
         o.customer_notes,
         o.subtotal_amount,
         o.total_amount,
@@ -314,6 +315,7 @@ class OrderRepositories {
         o.shipping_fee,
         o.additional_fee,
         o.additional_fee_reason,
+        o.cancellation_reason,
         o.customer_notes,
         o.subtotal_amount,
         o.total_amount,
@@ -493,6 +495,10 @@ class OrderRepositories {
       const newTotalAmount =
         newSubtotalAmount + optionsTotal + newShippingFee + newAdditionalFee;
       const newStatus = normalizedPayload.orderStatus || order.order_status;
+      const cancellationReason =
+        normalizedPayload.cancellationReason !== undefined
+          ? normalizedPayload.cancellationReason.trim()
+          : null;
 
       await client.query({
         text: `
@@ -503,6 +509,10 @@ class OrderRepositories {
             additional_fee = $3::numeric,
             total_amount = $4::numeric,
             order_status = $5,
+            cancellation_reason = CASE
+              WHEN $7::boolean THEN $8
+              ELSE cancellation_reason
+            END,
             updated_at = NOW()
           WHERE id = $6
         `,
@@ -513,6 +523,8 @@ class OrderRepositories {
           newTotalAmount,
           newStatus,
           order.id,
+          normalizedPayload.cancellationReason !== undefined,
+          cancellationReason,
         ],
       });
 
@@ -531,6 +543,22 @@ class OrderRepositories {
       text: `UPDATE orders SET order_status = $1 WHERE order_code = $2
              RETURNING id, order_code, order_status`,
       values: [orderStatus, orderCode],
+    });
+    return result.rows[0];
+  }
+
+  async cancelOrderByCode(orderCode, cancellationReason = null) {
+    const result = await this.pool.query({
+      text: `
+        UPDATE orders
+        SET order_status = 'cancelled',
+            cancellation_reason = $2,
+            updated_at = NOW()
+        WHERE UPPER(order_code) = UPPER($1)
+          AND order_status = 'pending_confirmation'
+        RETURNING id, order_code, order_status, cancellation_reason
+      `,
+      values: [orderCode, cancellationReason],
     });
     return result.rows[0];
   }
