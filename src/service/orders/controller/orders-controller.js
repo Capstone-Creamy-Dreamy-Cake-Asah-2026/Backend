@@ -424,7 +424,7 @@ export const editOrder = async (req, res, next) => {
         });
       }
     }
-    
+
     if (isOrderCompleted) {
       try {
         const customerId =
@@ -465,7 +465,7 @@ export const editOrder = async (req, res, next) => {
             scheduledDate: `${yyyy}-${mm}-${dd}`,
             channel: settings?.channel || "email",
             messageTemplate: settings?.message_template || "",
-            emailStatus: "scheduled",
+            emailStatus: "pending",
             adminFollowupStatus: "pending",
             sentAt: null,
           });

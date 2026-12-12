@@ -79,6 +79,7 @@ export const updateRetentionSettings = async (req, res, next) => {
       updatedSettings,
     );
   } catch (error) {
+    console.log(error);
     next(error);
   }
 };

@@ -227,7 +227,7 @@ class RetentionRepository {
     return result.rows[0];
   }
 
-// 7. Ambil semua reminder yang jatuh tempo hari ini & belum terkirim (email_status = 'scheduled')
+  // 7. Ambil semua reminder yang jatuh tempo hari ini & belum terkirim (email_status = 'scheduled')
   async findDueReminders(todayIso) {
     const query = {
       text: `
@@ -243,7 +243,7 @@ class RetentionRepository {
           c.email AS customer_email
         FROM retention_reminders rr
         JOIN customers c ON c.id = rr.customer_id
-        WHERE rr.email_status = 'scheduled'
+        WHERE rr.email_status = 'pending'
           AND rr.scheduled_date <= $1::DATE
           AND c.email IS NOT NULL
           AND TRIM(c.email) <> ''
@@ -285,7 +285,7 @@ class RetentionRepository {
           VALUES (
             $1, $2, $3, $4,
             ($5::DATE + INTERVAL '1 year')::DATE, $6, $7,
-            'scheduled', 'pending', NULL,
+            'pending', 'pending', NULL,
             NOW(), NOW()
           )
         `,
