@@ -214,3 +214,89 @@ export async function sendOrderLifecycleEmail({
     attachments,
   });
 }
+
+export async function sendRetentionReminderEmail({
+  to,
+  customerName,
+  occasionName,
+  formattedDate,
+  messageBody,
+}) {
+  if (!to) {
+    throw new Error("Alamat penerima email pengingat tidak tersedia");
+  }
+  if (!smtpUser || !smtpPass) {
+    throw new Error(
+      "Konfigurasi email belum lengkap: SMTP_USER dan SMTP_PASS wajib diisi",
+    );
+  }
+
+  const baseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(
+    /\/+$/,
+    "",
+  );
+  const orderUrl = `${baseUrl}/pesan`;
+  const isLocalhost = /localhost|127\.0\.0\.1/.test(baseUrl);
+
+  const subject = occasionName
+    ? `Pengingat Momen Spesial: ${occasionName} - Creamy Dreamy Cake`
+    : "Pengingat Momen Spesialmu - Creamy Dreamy Cake";
+
+  const plainText = [
+    `Halo, ${customerName || "Pelanggan"}`,
+    "",
+    messageBody,
+    "",
+    occasionName ? `Momen: ${occasionName}` : null,
+    formattedDate ? `Tanggal Pengingat: ${formattedDate}` : null,
+    "",
+    ...(isLocalhost
+      ? ["Kunjungi website Creamy Dreamy Cake pada menu Custom Kue untuk memesan."]
+      : [`Pesan kue custom sekarang: ${orderUrl}`]),
+    "",
+    "Salam hangat,",
+    "Creamy Dreamy Cake Studio",
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+
+  await transporter.sendMail({
+    from: `"Creamy Dreamy Cake" <${smtpUser}>`,
+    replyTo: smtpUser,
+    to,
+    subject,
+    text: plainText,
+    html: `
+      <div style="font-family: Arial, Helvetica, sans-serif; max-width: 540px; margin: 0 auto; color: #6B1D2F; background: #FFF7F8; padding: 24px; border-radius: 16px; border: 1px solid #F3C6CF;">
+        <h2 style="margin-top: 0; font-size: 20px;">Halo, ${customerName || "Pelanggan"}</h2>
+        <p style="font-size: 14px; line-height: 1.6; margin-bottom: 16px;">${messageBody}</p>
+
+        ${
+          occasionName || formattedDate
+            ? `<div style="background: #FFFFFF; border: 1px dashed #6B1D2F; border-radius: 12px; padding: 14px 16px; margin: 18px 0; text-align: center;">
+                ${occasionName ? `<p style="margin: 0 0 4px; font-size: 12px; color: #9E3B50;">Momen Spesial</p><p style="margin: 0; font-size: 18px; font-weight: bold;">${occasionName}</p>` : ""}
+                ${formattedDate ? `<p style="margin: 6px 0 0; font-size: 13px; color: #9E3B50;">${formattedDate}</p>` : ""}
+              </div>`
+            : ""
+        }
+
+        ${
+          isLocalhost
+            ? `<p style="font-size: 13px; color: #9E3B50; text-align: center; margin: 18px 0 8px;">
+                Kunjungi website <strong>Creamy Dreamy Cake</strong> untuk mulai custom kue spesialmu.
+              </p>`
+            : `<p style="text-align: center; margin: 22px 0 8px;">
+                <a href="${orderUrl}" style="background: #6B1D2F; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 999px; font-weight: bold; font-size: 14px; display: inline-block;">
+                  Custom Kue Sekarang
+                </a>
+              </p>`
+        }
+
+        <hr style="border: none; border-top: 1px solid #F3C6CF; margin: 20px 0 12px;" />
+        <p style="margin: 0; font-size: 12px; color: #9E3B50; text-align: center;">
+          Creamy Dreamy Cake &bull; Custom Cake Studio
+        </p>
+      </div>
+    `,
+  });
+}

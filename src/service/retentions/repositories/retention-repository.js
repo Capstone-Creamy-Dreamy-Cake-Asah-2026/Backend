@@ -132,7 +132,7 @@ class RetentionRepository {
     return result.rows[0];
   }
 
-  // Upsert (Update atau Insert) Pengaturan Otomatisasi
+  // 4. Upsert (Update atau Insert) Pengaturan Otomatisasi
   async upsertRetentionSettings({
     sendBeforeDays,
     sendTime,
@@ -180,7 +180,7 @@ class RetentionRepository {
     return res.rows[0];
   }
 
-  // Ambil Agregasi Statistik Card UI
+  // 5. Ambil Agregasi Statistik Card UI
   async getRetentionStats() {
     const query = {
       text: `
@@ -210,7 +210,7 @@ class RetentionRepository {
     return result.rows[0];
   }
 
-  // Update Admin Followup Status
+  // 6. Update Admin Followup Status
   async updateAdminFollowupStatus(id, status) {
     const query = {
       text: `
@@ -226,6 +226,87 @@ class RetentionRepository {
     const result = await this.pool.query(query);
     return result.rows[0];
   }
-}
 
+// 7. Ambil semua reminder yang jatuh tempo hari ini & belum terkirim (email_status = 'scheduled')
+  async findDueReminders(todayIso) {
+    const query = {
+      text: `
+        SELECT
+          rr.id,
+          rr.customer_id,
+          rr.source_order_id,
+          rr.occasion_name,
+          rr.scheduled_date::TEXT AS scheduled_date,
+          rr.channel,
+          rr.message_template,
+          c.full_name AS customer_name,
+          c.email AS customer_email
+        FROM retention_reminders rr
+        JOIN customers c ON c.id = rr.customer_id
+        WHERE rr.email_status = 'scheduled'
+          AND rr.scheduled_date <= $1::DATE
+          AND c.email IS NOT NULL
+          AND TRIM(c.email) <> ''
+        ORDER BY rr.scheduled_date ASC
+      `,
+      values: [todayIso],
+    };
+    const result = await this.pool.query(query);
+    return result.rows;
+  }
+
+  // 8. Tandai sudah terkirim ('sent') & otomatis buat jadwal baru ('scheduled') untuk +1 tahun ke depan
+  async markReminderSentAndScheduleNextYear(reminder, defaultTemplate) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      await client.query(
+        `
+          UPDATE retention_reminders
+          SET
+            email_status = 'sent',
+            sent_at = NOW(),
+            updated_at = NOW()
+          WHERE id = $1
+        `,
+        [reminder.id],
+      );
+
+      const nextYearId = uuidv4();
+      await client.query(
+        `
+          INSERT INTO retention_reminders (
+            id, customer_id, source_order_id, occasion_name,
+            scheduled_date, channel, message_template,
+            email_status, admin_followup_status, sent_at,
+            created_at, updated_at
+          )
+          VALUES (
+            $1, $2, $3, $4,
+            ($5::DATE + INTERVAL '1 year')::DATE, $6, $7,
+            'scheduled', 'pending', NULL,
+            NOW(), NOW()
+          )
+        `,
+        [
+          nextYearId,
+          reminder.customer_id,
+          reminder.source_order_id,
+          reminder.occasion_name,
+          reminder.scheduled_date,
+          reminder.channel || "Email saja",
+          defaultTemplate || reminder.message_template,
+        ],
+      );
+
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}
 export default new RetentionRepository();

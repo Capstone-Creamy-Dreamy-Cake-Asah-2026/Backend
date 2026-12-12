@@ -465,7 +465,7 @@ export const editOrder = async (req, res, next) => {
             scheduledDate: `${yyyy}-${mm}-${dd}`,
             channel: settings?.channel || "email",
             messageTemplate: settings?.message_template || "",
-            emailStatus: "pending",
+            emailStatus: "scheduled",
             adminFollowupStatus: "pending",
             sentAt: null,
           });
