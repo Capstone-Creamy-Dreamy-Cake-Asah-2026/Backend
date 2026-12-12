@@ -44,10 +44,14 @@ export async function sendOrderLifecycleEmail({
   totalAmount = 0,
 }) {
   if (!to) {
-    throw new Error(`Alamat penerima email tidak tersedia untuk tahap ${stage}`);
+    throw new Error(
+      `Alamat penerima email tidak tersedia untuk tahap ${stage}`,
+    );
   }
   if (!smtpUser || !smtpPass) {
-    throw new Error("Konfigurasi email belum lengkap: SMTP_USER dan SMTP_PASS wajib diisi");
+    throw new Error(
+      "Konfigurasi email belum lengkap: SMTP_USER dan SMTP_PASS wajib diisi",
+    );
   }
 
   const baseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(
@@ -62,8 +66,8 @@ export async function sendOrderLifecycleEmail({
       subject: `Konfirmasi Pesanan ${orderCode} - Creamy Dreamy Cake`,
       heading: `Halo, ${customerName || "Pelanggan"}`,
       intro:
-        "Pesanan custom cake kamu sudah kami terima di sistem <strong>Creamy Dreamy Cake</strong>. Tim studio kami sedang meninjau detail desainmu untuk mengonfirmasi harga final.",
-      badge: "Menunggu Konfirmasi Harga Studio",
+        "Pesanan custom cake kamu sudah kami terima di sistem <strong>Creamy Dreamy Cake</strong>. Tunggu Admin  meninjau detail desainmu untuk mengonfirmasi harga final.",
+      badge: "Menunggu Konfirmasi Harga",
       ctaLabel: "Lacak Status Pesanan",
       attachPdf: false,
       isPaid: false,
@@ -72,7 +76,7 @@ export async function sendOrderLifecycleEmail({
       subject: `Rincian Tagihan Pesanan ${orderCode} - Creamy Dreamy Cake`,
       heading: `Harga Pesananmu Sudah Dikonfirmasi`,
       intro:
-        "Tim studio telah menyelesaikan peninjauan desain pesananmu. Berikut rincian harga final (dokumen PDF Tagihan terlampir) dan silakan lanjutkan ke proses pembayaran:",
+        "Admin telah menyelesaikan peninjauan desain pesananmu. Berikut rincian harga final (dokumen PDF Tagihan terlampir) dan silakan lanjutkan ke proses pembayaran:",
       badge: "Menunggu Pembayaran",
       ctaLabel: "Bayar dan Lihat Detail Pesanan",
       attachPdf: true,
@@ -82,10 +86,20 @@ export async function sendOrderLifecycleEmail({
       subject: `Bukti Pembayaran Lunas ${orderCode} - Creamy Dreamy Cake`,
       heading: `Pembayaran Berhasil Diterima`,
       intro:
-        "Terima kasih, pembayaran untuk pesananmu sudah lunas dan pesananmu kini masuk jadwal produksi studio kami. Bukti invoice lunas terlampir dalam format PDF.",
+        "Terima kasih, pembayaran untuk pesananmu sudah lunas dan pesananmu kini masuk jadwal produksi. Bukti invoice lunas terlampir dalam format PDF.",
       badge: "LUNAS",
       ctaLabel: "Pantau Progres Pesanan",
       attachPdf: true,
+      isPaid: true,
+    },
+    ORDER_READY: {
+      subject: `Pesanan ${orderCode} Sudah Selesai & Siap Diambil - Creamy Dreamy Cake`,
+      heading: `Kue Kamu Sudah Siap, ${customerName || "Pelanggan"}!`,
+      intro:
+        "Kabar gembira! Pesanan custom cake kamu dari <strong>Creamy Dreamy Cake</strong> sudah selesai dibuat dan siap untuk diambil atau dikirim sesuai jadwal berikut:",
+      badge: "Siap Diambil / Dikirim",
+      ctaLabel: "Lihat Detail Pengambilan",
+      attachPdf: false,
       isPaid: true,
     },
   };
@@ -123,7 +137,12 @@ export async function sendOrderLifecycleEmail({
 
   const scheduleText = `${deliveryDate || "-"}${deliveryTime ? ` (${deliveryTime})` : ""}`;
   const priceLabel =
-    stage === "ORDER_CREATED" ? "Estimasi Awal" : "Total Tagihan";
+    stage === "ORDER_CREATED"
+      ? "Estimasi Awal"
+      : stage === "ORDER_READY" || stage === "PAYMENT_PAID"
+        ? "Total Pembayaran"
+        : "Total Tagihan";
+
   const formattedPrice = formatRupiah(totalAmount);
 
   // Plain-text fallback agar tidak dianggap spam oleh Gmail

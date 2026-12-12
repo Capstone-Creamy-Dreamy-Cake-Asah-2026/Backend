@@ -1,3 +1,22 @@
+const CAKE_VARIANT_KEYWORDS = {
+  bento: ["%bento%"],
+  boucake: ["%boucake%", "%buket%"],
+  cupcake: ["%cupcake%"],
+  midi_large: ["%midi%", "%large%"],
+  whole: ["%whole%"],
+  tier: ["%mini 10 + 7%", "%15 + 10%", "%18 + 12%", "%20 + 14%"],
+  custom: ["%custom%"],
+  dessert_cake: ["%jar cake%", "%cheese cake%"],
+  pcs: ["%isi 8 pcs%", "%isi 20 pcs%"],
+};
+
+function getCakeVariantPatterns(cakeType) {
+  if (!cakeType) return null;
+  const normalized = String(cakeType).trim().toLowerCase();
+  if (normalized === "all" || normalized.includes("semua")) return null;
+  return CAKE_VARIANT_KEYWORDS[normalized] || [`%${normalized}%`];
+}
+
 class DashboardRepository {
   constructor(pool) {
     this.pool = pool;
@@ -111,23 +130,22 @@ class DashboardRepository {
     };
   }
 
-  // 2. Grafik Tren Pesanan (Filter periode hari & nama kategori kue)
+  // 2. Grafik Tren Pesanan (Filter periode hari & variant_name)
   async getOrderTrends({ days = 7, cakeType = "all" }) {
     const offsetDays = Math.max(days - 1, 0);
     const values = [offsetDays];
+    const patterns = getCakeVariantPatterns(cakeType);
     let cakeFilter = "";
 
-    // order_items memiliki product_id langsung, lalu join ke categories
-    if (cakeType && cakeType !== "all") {
-      values.push(cakeType);
+    if (patterns) {
+      values.push(patterns);
       cakeFilter = `
         AND EXISTS (
           SELECT 1
           FROM order_items oi
-          JOIN products p ON p.id = oi.product_id
-          JOIN categories cat ON cat.id = p.category_id
+          JOIN product_variants pv ON pv.id = oi.variant_id
           WHERE oi.order_id = o.id
-            AND LOWER(cat.name) = LOWER($2)
+            AND pv.variant_name ILIKE ANY($2::text[])
         )
       `;
     }
@@ -166,16 +184,15 @@ class DashboardRepository {
     return result.rows;
   }
 
-  // 3. Pie Chart Custom Favorit (Join langsung order_items -> products -> categories)
+  // 3. Pie Chart Custom Favorit (Berdasarkan product_variants.variant_name)
   async getFavoriteCakes({ days = 7, cakeType = "all" }) {
     const values = [days];
-    let categoryJoin = "";
+    const patterns = getCakeVariantPatterns(cakeType);
     let cakeFilter = "";
 
-    if (cakeType && cakeType !== "all") {
-      values.push(cakeType);
-      categoryJoin = `JOIN categories cat ON cat.id = p.category_id`;
-      cakeFilter = `AND LOWER(cat.name) = LOWER($2)`;
+    if (patterns) {
+      values.push(patterns);
+      cakeFilter = `AND pv.variant_name ILIKE ANY($2::text[])`;
     }
 
     const query = {
@@ -186,7 +203,6 @@ class DashboardRepository {
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.id
         LEFT JOIN product_variants pv ON pv.id = oi.variant_id
-        ${categoryJoin}
         WHERE o.created_at >= (CURRENT_DATE - ($1 * INTERVAL '1 day'))::timestamptz
           ${cakeFilter}
         GROUP BY pv.id, pv.variant_name
@@ -212,7 +228,7 @@ class DashboardRepository {
     }));
   }
 
-  // 4. Tabel Pesanan Terbaru (Tanpa Limit + Snapshot customer_name per order)
+  // 4. Tabel Pesanan Terbaru (Ambil variant_name langsung dari order_items.variant_id)
   async getRecentOrders() {
     const query = {
       text: `
@@ -223,18 +239,12 @@ class DashboardRepository {
           COALESCE(
             (
               SELECT STRING_AGG(
-                CASE
-                  WHEN pv.variant_name IS NULL OR pv.variant_name = '' THEN COALESCE(p.name, 'Custom Cake')
-                  WHEN p.name IS NULL OR p.name = '' THEN pv.variant_name
-                  WHEN LOWER(pv.variant_name) LIKE '%' || LOWER(p.name) || '%' THEN pv.variant_name
-                  WHEN LOWER(pv.variant_name) = 'standar' THEN p.name
-                  ELSE p.name || ' (' || pv.variant_name || ')'
-                END || CASE WHEN oi.quantity > 1 THEN ' ×' || oi.quantity ELSE '' END,
+                COALESCE(NULLIF(TRIM(pv.variant_name), ''), 'Custom Cake') ||
+                CASE WHEN oi.quantity > 1 THEN ' ×' || oi.quantity ELSE '' END,
                 ', '
                 ORDER BY oi.created_at ASC
               )
               FROM order_items oi
-              LEFT JOIN products p ON p.id = oi.product_id
               LEFT JOIN product_variants pv ON pv.id = oi.variant_id
               WHERE oi.order_id = o.id
             ),

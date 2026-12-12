@@ -303,6 +303,11 @@ export const editOrder = async (req, res, next) => {
     const { id } = req.params;
     const { basePrice, additionalFee, orderStatus } = req.validated;
 
+    const existingOrder = await orderRepositories.getOrderTransactionById(id);
+    if (!existingOrder) {
+      throw new NotFoundError("Pesanan tidak ditemukan");
+    }
+
     const updatedOrder = await orderRepositories.updateOrderTransaction(id, {
       basePrice,
       additionalFee,
@@ -317,14 +322,23 @@ export const editOrder = async (req, res, next) => {
       orderStatus === "pending_payment" &&
       (basePrice !== undefined || additionalFee !== undefined);
 
-    if (isPriceConfirmation) {
+    const isOrderReady =
+      orderStatus === "ready" && existingOrder.order_status !== "ready";
+
+    const emailStage = isPriceConfirmation
+      ? "PRICE_CONFIRMED"
+      : isOrderReady
+        ? "ORDER_READY"
+        : null;
+
+    if (emailStage) {
       const detail = await orderRepositories.getOrderTransactionById(id);
       const recipientEmail = detail?.customer_email;
       const orderCode = detail?.order_code || updatedOrder?.order_code || id;
 
       if (recipientEmail && orderCode) {
         sendOrderLifecycleEmail({
-          stage: "PRICE_CONFIRMED",
+          stage: emailStage,
           to: recipientEmail,
           customerName: detail?.customer_name,
           customerPhone: detail?.customer_phone,
@@ -342,7 +356,7 @@ export const editOrder = async (req, res, next) => {
           additionalFeeReason: detail?.additional_fee_reason,
           totalAmount: detail?.total_amount ?? updatedOrder?.total_amount,
         }).catch((err) => {
-          console.error("Gagal mengirim email konfirmasi harga:", err.message);
+          console.error(`Gagal mengirim email (${emailStage}):`, err.message);
         });
       }
     }
