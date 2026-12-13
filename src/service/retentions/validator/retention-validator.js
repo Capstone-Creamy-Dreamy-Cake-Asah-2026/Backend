@@ -28,10 +28,13 @@ export const RetentionSettingsPayloadSchema = Joi.object({
       "any.required": "sendTime wajib diisi",
     }),
 
-  channel: Joi.string().valid("email", "wa", "both").required().messages({
-    "any.only": "channel harus salah satu dari: email, wa, atau both",
-    "any.required": "channel wajib diisi",
-  }),
+  channel: Joi.string()
+    .valid("email", "wa", "both", "Email & aplikasi", "Email saja", "Aplikasi saja")
+    .required()
+    .messages({
+      "any.only": "channel harus salah satu dari pilihan saluran yang tersedia",
+      "any.required": "channel wajib diisi",
+    }),
 
   messageTemplate: Joi.string().min(5).required().messages({
     "string.min": "messageTemplate minimal berisi 5 karakter",

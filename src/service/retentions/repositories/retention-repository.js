@@ -24,17 +24,189 @@ class RetentionRepository {
     return result.rows[0];
   }
 
+  // 1b. Sinkronkan pengingat dari pembelian terakhir setiap pelanggan
+  async syncRemindersFromLatestCustomerOrders() {
+    const settings = await this.getRetentionSettings();
+    const sendBeforeDays = Math.max(0, Number(settings?.send_before_days ?? 7));
+    const channel = settings?.channel || "Email & aplikasi";
+    const template = settings?.message_template || "";
+
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      const momentsCte = `
+        WITH latest_orders AS (
+          SELECT DISTINCT ON (o.customer_id)
+            o.customer_id,
+            o.id AS source_order_id,
+            COALESCE(NULLIF(TRIM(o.occasion_type), ''), 'Momen Spesial') AS occasion_name,
+            COALESCE(o.delivery_date::DATE, o.created_at::DATE) AS base_date
+          FROM orders o
+          WHERE o.customer_id IS NOT NULL
+            AND o.order_status IN ('in_production', 'ready', 'shipped', 'completed')
+          ORDER BY o.customer_id, COALESCE(o.delivery_date::DATE, o.created_at::DATE) DESC, o.created_at DESC
+        ),
+        computed_moments AS (
+          SELECT
+            customer_id,
+            source_order_id,
+            occasion_name,
+            (
+              base_date + (
+                GREATEST(
+                  1,
+                  EXTRACT(YEAR FROM AGE(CURRENT_DATE, base_date))::INT
+                  + CASE
+                      WHEN (base_date + (EXTRACT(YEAR FROM AGE(CURRENT_DATE, base_date))::INT * INTERVAL '1 year'))::DATE >= CURRENT_DATE
+                        THEN 0
+                      ELSE 1
+                    END
+                ) * INTERVAL '1 year'
+              )
+            )::DATE AS moment_date
+          FROM latest_orders
+        ),
+        scheduled_moments AS (
+          SELECT
+            customer_id,
+            source_order_id,
+            occasion_name,
+            moment_date,
+            (moment_date - ($1::INT * INTERVAL '1 day'))::DATE AS target_scheduled_date
+          FROM computed_moments
+        )
+      `;
+
+      await client.query({
+        text: `
+          ${momentsCte}
+          UPDATE retention_reminders rr
+          SET
+            source_order_id = sm.source_order_id,
+            occasion_name = sm.occasion_name,
+            scheduled_date = sm.target_scheduled_date,
+            channel = $2,
+            message_template = CASE
+              WHEN rr.message_template IS NULL OR TRIM(rr.message_template) = '' THEN $3
+              ELSE rr.message_template
+            END,
+            updated_at = NOW()
+          FROM scheduled_moments sm
+          WHERE rr.customer_id = sm.customer_id
+            AND rr.email_status = 'pending'
+            AND NOT EXISTS (
+              SELECT 1
+              FROM retention_reminders rs
+              WHERE rs.customer_id = sm.customer_id
+                AND rs.email_status = 'sent'
+                AND ABS((rs.scheduled_date - sm.target_scheduled_date)) <= 60
+            )
+        `,
+        values: [sendBeforeDays, channel, template],
+      });
+
+      await client.query({
+        text: `
+          ${momentsCte}
+          INSERT INTO retention_reminders (
+            id, customer_id, source_order_id, occasion_name,
+            scheduled_date, channel, message_template,
+            email_status, admin_followup_status, sent_at,
+            created_at, updated_at
+          )
+          SELECT
+            gen_random_uuid(),
+            sm.customer_id,
+            sm.source_order_id,
+            sm.occasion_name,
+            sm.target_scheduled_date,
+            $2,
+            $3,
+            'pending',
+            'pending',
+            NULL,
+            NOW(),
+            NOW()
+          FROM scheduled_moments sm
+          WHERE NOT EXISTS (
+            SELECT 1
+            FROM retention_reminders rr
+            WHERE rr.customer_id = sm.customer_id
+              AND (
+                rr.email_status = 'pending'
+                OR (rr.email_status = 'sent' AND ABS((rr.scheduled_date - sm.target_scheduled_date)) <= 60)
+              )
+          )
+        `,
+        values: [sendBeforeDays, channel, template],
+      });
+
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   // 2. Ambil Pesanan Pelanggan yang Memenuhi Syarat Momen Ulang (H-N Hari)
-  async getUpcomingRemindersList({ page = 1, limit = 6, status }) {
+  async getUpcomingRemindersList({ page = 1, limit = 6, status, days }) {
+    try {
+      await this.syncRemindersFromLatestCustomerOrders();
+    } catch (syncError) {
+      console.error("Gagal menyinkronkan pengingat pelanggan:", syncError);
+    }
+
+    const settings = await this.getRetentionSettings();
+    const sendBeforeDays = Math.max(0, Number(settings?.send_before_days ?? 7));
+
     const offset = (page - 1) * limit;
-    const values = [];
-    let statusCondition = "";
+    const whereClauses = [];
+    const filterValues = [];
 
     // Dynamic filter status jika dikirim dari req.query
     if (status && status !== "all") {
-      values.push(status);
-      statusCondition = `WHERE rr.admin_followup_status = $${values.length} OR rr.email_status = $${values.length}`;
+      if (status === "scheduled" || status === "pending") {
+        whereClauses.push(`rr.email_status = 'pending'`);
+      } else if (status === "sent") {
+        whereClauses.push(`rr.email_status = 'sent'`);
+      } else if (status === "contacted") {
+        whereClauses.push(`rr.admin_followup_status = 'contacted'`);
+      } else {
+        filterValues.push(status);
+        whereClauses.push(
+          `(rr.admin_followup_status = $${filterValues.length} OR rr.email_status = $${filterValues.length})`,
+        );
+      }
     }
+
+    const parsedDays = Number(days);
+    if (Number.isFinite(parsedDays) && parsedDays > 0) {
+      filterValues.push(parsedDays);
+      const daysParamIdx = filterValues.length;
+      filterValues.push(sendBeforeDays);
+      const beforeParamIdx = filterValues.length;
+      whereClauses.push(`(
+        (rr.scheduled_date >= CURRENT_DATE AND rr.scheduled_date <= (CURRENT_DATE + ($${daysParamIdx}::INT * INTERVAL '1 day'))::DATE)
+        OR (
+          (rr.scheduled_date + ($${beforeParamIdx}::INT * INTERVAL '1 day'))::DATE >= CURRENT_DATE
+          AND (rr.scheduled_date + ($${beforeParamIdx}::INT * INTERVAL '1 day'))::DATE <= (CURRENT_DATE + ($${daysParamIdx}::INT * INTERVAL '1 day'))::DATE
+        )
+      )`);
+    }
+
+    const whereSql =
+      whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
+
+    const dataValues = [...filterValues];
+    dataValues.push(sendBeforeDays);
+    const dataBeforeParamIdx = dataValues.length;
+    dataValues.push(limit);
+    const limitParamIdx = dataValues.length;
+    dataValues.push(offset);
+    const offsetParamIdx = dataValues.length;
 
     // 1. Query Data Tabel
     const dataQuery = {
@@ -45,8 +217,29 @@ class RetentionRepository {
         c.email AS customer_email,
         c.phone AS customer_phone,
         rr.occasion_name,
-        pv.variant_name AS last_purchase,
-        rr.scheduled_date,
+        COALESCE(
+          (
+            SELECT STRING_AGG(
+              CASE
+                WHEN pv.variant_name IS NULL OR pv.variant_name = '' THEN COALESCE(p.name, 'Custom Cake')
+                WHEN p.name IS NULL OR p.name = '' THEN pv.variant_name
+                WHEN LOWER(pv.variant_name) LIKE '%' || LOWER(p.name) || '%' THEN pv.variant_name
+                WHEN LOWER(pv.variant_name) = 'standar' THEN p.name
+                ELSE p.name || ' (' || pv.variant_name || ')'
+              END || CASE WHEN oi.quantity > 1 THEN ' ×' || oi.quantity ELSE '' END,
+              ', '
+              ORDER BY oi.created_at ASC
+            )
+            FROM order_items oi
+            LEFT JOIN products p ON p.id = oi.product_id
+            LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+            WHERE oi.order_id = o.id
+          ),
+          'Custom Cake'
+        ) AS last_purchase,
+        TO_CHAR(COALESCE(o.delivery_date::DATE, o.created_at::DATE), 'YYYY-MM-DD') AS last_purchase_date,
+        TO_CHAR(rr.scheduled_date, 'YYYY-MM-DD') AS scheduled_date,
+        TO_CHAR((rr.scheduled_date + ($${dataBeforeParamIdx}::INT * INTERVAL '1 day'))::DATE, 'YYYY-MM-DD') AS moment_date,
         rr.email_status,
         rr.admin_followup_status,
         -- Menghitung sisa hari (misal: "3 Hari lagi" atau "Terkirim")
@@ -59,19 +252,17 @@ class RetentionRepository {
       FROM retention_reminders rr
       JOIN customers c ON c.id = rr.customer_id
       LEFT JOIN orders o ON o.id = rr.source_order_id
-      LEFT JOIN order_items oi ON oi.order_id = o.id
-      LEFT JOIN product_variants pv ON pv.id = oi.variant_id
-      ${statusCondition}
+      ${whereSql}
       ORDER BY rr.scheduled_date ASC
-      LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+      LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx}
     `,
-      values: [...values, limit, offset],
+      values: dataValues,
     };
 
     // 2. Query Total Count untuk Paginasi
     const countQuery = {
-      text: `SELECT COUNT(*)::INT AS total FROM retention_reminders rr ${statusCondition}`,
-      values,
+      text: `SELECT COUNT(*)::INT AS total FROM retention_reminders rr ${whereSql}`,
+      values: filterValues,
     };
 
     const [dataResult, countResult] = await Promise.all([
@@ -163,6 +354,11 @@ class RetentionRepository {
         ],
       };
       const res = await this.pool.query(updateQuery);
+      try {
+        await this.syncRemindersFromLatestCustomerOrders();
+      } catch (syncError) {
+        console.error("Gagal menyinkronkan pengingat setelah update:", syncError);
+      }
       return res.rows[0];
     }
 
@@ -177,11 +373,21 @@ class RetentionRepository {
       values: [sendBeforeDays, sendTime, channel, messageTemplate],
     };
     const res = await this.pool.query(insertQuery);
+    try {
+      await this.syncRemindersFromLatestCustomerOrders();
+    } catch (syncError) {
+      console.error("Gagal menyinkronkan pengingat setelah insert:", syncError);
+    }
     return res.rows[0];
   }
 
   // 5. Ambil Agregasi Statistik Card UI
   async getRetentionStats() {
+    try {
+      await this.syncRemindersFromLatestCustomerOrders();
+    } catch (syncError) {
+      console.error("Gagal menyinkronkan statistik pengingat:", syncError);
+    }
     const query = {
       text: `
       SELECT

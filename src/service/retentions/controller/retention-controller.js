@@ -20,12 +20,14 @@ export const getRetentionStats = async (req, res, next) => {
 // 2. Dapatkan Daftar Momen yang Akan Datang (Tabel UI Admin)
 export const getUpcomingReminders = async (req, res, next) => {
   try {
-    const { page = 1, limit = 6, status } = req.query;
+    const { page = 1, limit = 6, status, days } = req.query;
+    const parsedDays = days !== undefined ? parseInt(days, 10) : undefined;
 
     const reminders = await retentionRepository.getUpcomingRemindersList({
-      page: parseInt(page, 10),
-      limit: parseInt(limit, 10),
+      page: parseInt(page, 10) || 1,
+      limit: parseInt(limit, 10) || 6,
       status,
+      days: Number.isNaN(parsedDays) ? undefined : parsedDays,
     });
 
     return response(

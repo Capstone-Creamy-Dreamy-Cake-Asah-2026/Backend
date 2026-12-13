@@ -45,16 +45,26 @@ export function startRetentionReminderJob() {
           jakartaNow.getMonth() + 1,
         ).padStart(2, "0")}-${String(jakartaNow.getDate()).padStart(2, "0")}`;
 
+        await retentionRepository.syncRemindersFromLatestCustomerOrders();
+
         const dueReminders =
           await retentionRepository.findDueReminders(todayIso);
         if (!dueReminders.length) return;
 
+        const sendBeforeDays = Number(settings.send_before_days ?? 7);
+
         for (const item of dueReminders) {
           const template = item.message_template || defaultTemplate;
-          const formattedDate = formatTanggalIndo(item.scheduled_date);
+          const momentDateObj = new Date(`${item.scheduled_date}T00:00:00+07:00`);
+          momentDateObj.setDate(momentDateObj.getDate() + sendBeforeDays);
+          const momentIso = `${momentDateObj.getFullYear()}-${String(
+            momentDateObj.getMonth() + 1,
+          ).padStart(2, "0")}-${String(momentDateObj.getDate()).padStart(2, "0")}`;
+          const formattedDate = formatTanggalIndo(momentIso);
 
           const renderedBody = template
             .replace(/\[Nama\]/gi, item.customer_name || "Kak")
+            .replace(/\[Hari\]/gi, String(sendBeforeDays))
             .replace(/\[Tanggal\]/gi, formattedDate);
 
           await sendRetentionReminderEmail({
