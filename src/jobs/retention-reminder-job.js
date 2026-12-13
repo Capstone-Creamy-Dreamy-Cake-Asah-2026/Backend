@@ -49,36 +49,48 @@ export function startRetentionReminderJob() {
 
         const dueReminders =
           await retentionRepository.findDueReminders(todayIso);
-        if (!dueReminders.length) return;
+        console.log(
+          `[retensi] ${currentHHMM} WIB, jatuh tempo: ${dueReminders.length}`,
+        );
 
         const sendBeforeDays = Number(settings.send_before_days ?? 7);
 
         for (const item of dueReminders) {
-          const template = item.message_template || defaultTemplate;
-          const momentDateObj = new Date(`${item.scheduled_date}T00:00:00+07:00`);
-          momentDateObj.setDate(momentDateObj.getDate() + sendBeforeDays);
-          const momentIso = `${momentDateObj.getFullYear()}-${String(
-            momentDateObj.getMonth() + 1,
-          ).padStart(2, "0")}-${String(momentDateObj.getDate()).padStart(2, "0")}`;
-          const formattedDate = formatTanggalIndo(momentIso);
+          try {
+            const moment = new Date(`${item.scheduled_date}T00:00:00Z`);
+            moment.setUTCDate(moment.getUTCDate() + sendBeforeDays);
+            const formattedDate = formatTanggalIndo(
+              moment.toISOString().slice(0, 10),
+            );
 
-          const renderedBody = template
-            .replace(/\[Nama\]/gi, item.customer_name || "Kak")
-            .replace(/\[Hari\]/gi, String(sendBeforeDays))
-            .replace(/\[Tanggal\]/gi, formattedDate);
+            const renderedBody = (
+              defaultTemplate ||
+              item.message_template ||
+              ""
+            )
+              .replace(/\[Nama\]/gi, item.customer_name || "Kak")
+              .replace(/\[Hari\]/gi, String(sendBeforeDays))
+              .replace(/\[Tanggal\]/gi, formattedDate);
 
-          await sendRetentionReminderEmail({
-            to: item.customer_email,
-            customerName: item.customer_name,
-            occasionName: item.occasion_name,
-            formattedDate,
-            messageBody: renderedBody,
-          });
+            await sendRetentionReminderEmail({
+              to: item.customer_email,
+              customerName: item.customer_name,
+              occasionName: item.occasion_name,
+              formattedDate,
+              messageBody: renderedBody,
+            });
 
-          await retentionRepository.markReminderSentAndScheduleNextYear(
-            item,
-            defaultTemplate,
-          );
+            await retentionRepository.markReminderSentAndScheduleNextYear(
+              item,
+              defaultTemplate,
+            );
+            console.log(`[retensi] terkirim: ${item.customer_email}`);
+          } catch (error) {
+            console.error(
+              `[retensi] gagal: ${item.customer_email}`,
+              error.message,
+            );
+          }
         }
       } catch (error) {
         console.error("[RetentionReminderJob] Error:", error);

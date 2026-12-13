@@ -19,12 +19,6 @@ function formatRupiah(amount) {
   return `Rp${Number(amount || 0).toLocaleString("id-ID")}`;
 }
 
-/**
- * stage:
- * - "ORDER_CREATED"   : Email ID Pesanan saat form berhasil disubmit (tanpa PDF invoice)
- * - "PRICE_CONFIRMED" : Email konfirmasi harga final + lampiran PDF Tagihan
- * - "PAYMENT_PAID"    : Email bukti pembayaran + lampiran PDF Invoice Lunas
- */
 export async function sendOrderLifecycleEmail({
   stage = "ORDER_CREATED",
   to,
@@ -54,10 +48,10 @@ export async function sendOrderLifecycleEmail({
     );
   }
 
-  const baseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(
-    /\/+$/,
-    "",
-  );
+  const baseUrl = (
+    process.env.FRONTEND_URL || "https://creamydreamycake.vercel.app"
+  ).replace(/\/+$/, "");
+  const websiteUrl = `${baseUrl}/`;
   const trackUrl = `${baseUrl}/lacak?code=${encodeURIComponent(orderCode)}`;
   const isLocalhost = /localhost|127\.0\.0\.1/.test(baseUrl);
 
@@ -168,6 +162,7 @@ export async function sendOrderLifecycleEmail({
     "",
     `Lacak pesanan di halaman Lacak Pesanan website Creamy Dreamy Cake dengan kode: ${orderCode}`,
     ...(!isLocalhost ? [`Tautan langsung: ${trackUrl}`] : []),
+    `Kunjungi website kami: ${websiteUrl}`,
     "",
     "Salam hangat,",
     "Creamy Dreamy Cake Studio",
@@ -216,8 +211,11 @@ export async function sendOrderLifecycleEmail({
         }
 
         <hr style="border: none; border-top: 1px solid #F3C6CF; margin: 20px 0 12px;" />
+        <p style="margin: 0 0 6px; font-size: 12px; color: #9E3B50; text-align: center;">
+          <a href="${websiteUrl}" style="color: #6B1D2F; font-weight: bold; text-decoration: underline;">Kunjungi Website Creamy Dreamy Cake</a>
+        </p>
         <p style="margin: 0; font-size: 12px; color: #9E3B50; text-align: center;">
-          Creamy Dreamy Cake &bull; Custom Cake Studio
+          Creamy Dreamy Cake &bull; Custom Korean Cake
         </p>
       </div>
     `,
@@ -241,10 +239,10 @@ export async function sendRetentionReminderEmail({
     );
   }
 
-  const baseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(
-    /\/+$/,
-    "",
-  );
+  const baseUrl = (
+    process.env.FRONTEND_URL || "https://creamydreamycake.vercel.app"
+  ).replace(/\/+$/, "");
+  const websiteUrl = `${baseUrl}/`;
   const orderUrl = `${baseUrl}/pesan`;
   const isLocalhost = /localhost|127\.0\.0\.1/.test(baseUrl);
 
@@ -265,6 +263,7 @@ export async function sendRetentionReminderEmail({
           "Kunjungi website Creamy Dreamy Cake pada menu Custom Kue untuk memesan.",
         ]
       : [`Pesan kue custom sekarang: ${orderUrl}`]),
+    `Kunjungi website kami: ${websiteUrl}`,
     "",
     "Salam hangat,",
     "Creamy Dreamy Cake Studio",
@@ -305,8 +304,11 @@ export async function sendRetentionReminderEmail({
         }
 
         <hr style="border: none; border-top: 1px solid #F3C6CF; margin: 20px 0 12px;" />
+        <p style="margin: 0 0 6px; font-size: 12px; color: #9E3B50; text-align: center;">
+          <a href="${websiteUrl}" style="color: #6B1D2F; font-weight: bold; text-decoration: underline;">Kunjungi Website Creamy Dreamy Cake</a>
+        </p>
         <p style="margin: 0; font-size: 12px; color: #9E3B50; text-align: center;">
-          Creamy Dreamy Cake &bull; Custom Cake Studio
+          Creamy Dreamy Cake &bull; Custom Korean Cake
         </p>
       </div>
     `,

@@ -27,124 +27,43 @@ class RetentionRepository {
   // 1b. Sinkronkan pengingat dari pembelian terakhir setiap pelanggan
   async syncRemindersFromLatestCustomerOrders() {
     const settings = await this.getRetentionSettings();
-    const sendBeforeDays = Math.max(0, Number(settings?.send_before_days ?? 7));
-    const channel = settings?.channel || "Email & aplikasi";
-    const template = settings?.message_template || "";
-
+    const days = Math.max(0, Number(settings?.send_before_days ?? 7));
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       await client.query(
         "SELECT pg_advisory_xact_lock(hashtext('retention_sync'))",
       );
-
-      const momentsCte = `
-        WITH latest_orders AS (
-          SELECT DISTINCT ON (o.customer_id)
-            o.customer_id,
-            o.id AS source_order_id,
-            COALESCE(NULLIF(TRIM(o.occasion_type), ''), 'Momen Spesial') AS occasion_name,
-            COALESCE(o.delivery_date::DATE, o.created_at::DATE) AS base_date
-          FROM orders o
-          WHERE o.customer_id IS NOT NULL
-            AND o.order_status IN ('in_production', 'ready', 'shipped', 'completed')
-          ORDER BY o.customer_id, COALESCE(o.delivery_date::DATE, o.created_at::DATE) DESC, o.created_at DESC
-        ),
-        computed_moments AS (
-          SELECT
-            customer_id,
-            source_order_id,
-            occasion_name,
-            (
-              base_date + (
-                GREATEST(
-                  1,
-                  EXTRACT(YEAR FROM AGE(CURRENT_DATE, base_date))::INT
-                  + CASE
-                      WHEN (base_date + (EXTRACT(YEAR FROM AGE(CURRENT_DATE, base_date))::INT * INTERVAL '1 year'))::DATE >= CURRENT_DATE
-                        THEN 0
-                      ELSE 1
-                    END
-                ) * INTERVAL '1 year'
-              )
-            )::DATE AS moment_date
-          FROM latest_orders
-        ),
-        scheduled_moments AS (
-          SELECT
-            customer_id,
-            source_order_id,
-            occasion_name,
-            moment_date,
-            (moment_date - ($1::INT * INTERVAL '1 day'))::DATE AS target_scheduled_date
-          FROM computed_moments
-        )
-      `;
-
-      await client.query({
-        text: `
-          ${momentsCte}
-          UPDATE retention_reminders rr
-          SET
-            source_order_id = sm.source_order_id,
-            occasion_name = sm.occasion_name,
-            scheduled_date = sm.target_scheduled_date,
-            channel = $2,
-            message_template = CASE
-              WHEN rr.message_template IS NULL OR TRIM(rr.message_template) = '' THEN $3
-              ELSE rr.message_template
-            END,
-            updated_at = NOW()
-          FROM scheduled_moments sm
-          WHERE rr.customer_id = sm.customer_id
-            AND rr.email_status = 'pending'
-            AND NOT EXISTS (
-              SELECT 1
-              FROM retention_reminders rs
-              WHERE rs.customer_id = sm.customer_id
-                AND rs.email_status = 'sent'
-                AND ABS((rs.scheduled_date - sm.target_scheduled_date)) <= 60
-            )
-        `,
-        values: [sendBeforeDays, channel, template],
-      });
-
-      await client.query({
-        text: `
-          ${momentsCte}
-          INSERT INTO retention_reminders (
-            id, customer_id, source_order_id, occasion_name,
-            scheduled_date, channel, message_template,
-            email_status, admin_followup_status, sent_at,
-            created_at, updated_at
-          )
-          SELECT
-            gen_random_uuid(),
-            sm.customer_id,
-            sm.source_order_id,
-            sm.occasion_name,
-            sm.target_scheduled_date,
-            $2,
-            $3,
-            'pending',
-            'pending',
-            NULL,
-            NOW(),
-            NOW()
-          FROM scheduled_moments sm
-          WHERE NOT EXISTS (
-            SELECT 1
-            FROM retention_reminders rr
-            WHERE rr.customer_id = sm.customer_id
-              AND (
-                rr.email_status = 'pending'
-                OR (rr.email_status = 'sent' AND ABS((rr.scheduled_date - sm.target_scheduled_date)) <= 60)
-              )
-          )
-        `,
-        values: [sendBeforeDays, channel, template],
-      });
-
+      await client.query(
+        `
+      WITH base AS (
+        SELECT id, customer_id,
+          COALESCE(NULLIF(TRIM(occasion_type), ''), 'Momen Spesial') AS occasion_name,
+          (completed_at AT TIME ZONE 'Asia/Jakarta')::DATE AS done_date,
+          (NOW() AT TIME ZONE 'Asia/Jakarta')::DATE AS today
+        FROM orders
+        WHERE order_status = 'completed' AND completed_at IS NOT NULL AND customer_id IS NOT NULL
+      ), target AS (
+        SELECT *, (done_date
+          + make_interval(years => GREATEST(1, date_part('year', age(today + $1::INT - 1, done_date))::INT + 1))
+          - make_interval(days => $1::INT))::DATE AS scheduled_date
+        FROM base
+      )
+      INSERT INTO retention_reminders (
+        id, customer_id, source_order_id, occasion_name, scheduled_date,
+        channel, message_template, email_status, admin_followup_status, created_at, updated_at
+      )
+      SELECT gen_random_uuid(), t.customer_id, t.id, t.occasion_name, t.scheduled_date,
+        $2, $3, 'pending', 'pending', NOW(), NOW()
+      FROM target t
+      WHERE NOT EXISTS (
+        SELECT 1 FROM retention_reminders r
+        WHERE r.source_order_id = t.id
+          AND (r.email_status = 'pending' OR r.scheduled_date = t.scheduled_date)
+      )
+      `,
+        [days, settings?.channel || "email", settings?.message_template || ""],
+      );
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
@@ -351,6 +270,12 @@ class RetentionRepository {
         ],
       };
       const res = await this.pool.query(updateQuery);
+      await this.pool.query(
+        `UPDATE retention_reminders
+   SET scheduled_date = scheduled_date + $1::INT, message_template = $2, updated_at = NOW()
+   WHERE email_status = 'pending'`,
+        [existing.send_before_days - sendBeforeDays, messageTemplate],
+      );
       try {
         await this.syncRemindersFromLatestCustomerOrders();
       } catch (syncError) {
