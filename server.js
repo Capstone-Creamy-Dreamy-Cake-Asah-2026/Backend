@@ -1,4 +1,4 @@
-import app from "./src/server.js";
+import app from "./src/server/index.js";
 
 const host = process.env.HOST || "localhost";
 const port = process.env.PORT || 3000;
