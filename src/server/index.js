@@ -3,7 +3,10 @@ import cors from "cors";
 import "dotenv/config";
 import routes from "../routes/route.js";
 import ErrorHandler from "../middlewares/error.js";
-import { startRetentionReminderJob } from "../jobs/retention-reminder-job.js";
+import {
+  startRetentionReminderJob,
+  runRetentionJob,
+} from "../jobs/retention-reminder-job.js";
 
 const app = express();
 
@@ -28,6 +31,15 @@ app.use(
     credentials: true,
   }),
 );
+
+app.get("/cron/retention", async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  await runRetentionJob();
+  res.json({ ok: true });
+});
 
 app.use(express.json());
 app.use(routes);
