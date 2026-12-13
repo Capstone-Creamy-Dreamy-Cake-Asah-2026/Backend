@@ -34,6 +34,9 @@ class RetentionRepository {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtext('retention_sync'))",
+      );
 
       const momentsCte = `
         WITH latest_orders AS (
@@ -357,7 +360,10 @@ class RetentionRepository {
       try {
         await this.syncRemindersFromLatestCustomerOrders();
       } catch (syncError) {
-        console.error("Gagal menyinkronkan pengingat setelah update:", syncError);
+        console.error(
+          "Gagal menyinkronkan pengingat setelah update:",
+          syncError,
+        );
       }
       return res.rows[0];
     }
