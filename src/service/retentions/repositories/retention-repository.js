@@ -188,16 +188,10 @@ class RetentionRepository {
     const parsedDays = Number(days);
     if (Number.isFinite(parsedDays) && parsedDays > 0) {
       filterValues.push(parsedDays);
-      const daysParamIdx = filterValues.length;
-      filterValues.push(sendBeforeDays);
-      const beforeParamIdx = filterValues.length;
-      whereClauses.push(`(
-        (rr.scheduled_date >= CURRENT_DATE AND rr.scheduled_date <= (CURRENT_DATE + ($${daysParamIdx}::INT * INTERVAL '1 day'))::DATE)
-        OR (
-          (rr.scheduled_date + ($${beforeParamIdx}::INT * INTERVAL '1 day'))::DATE >= CURRENT_DATE
-          AND (rr.scheduled_date + ($${beforeParamIdx}::INT * INTERVAL '1 day'))::DATE <= (CURRENT_DATE + ($${daysParamIdx}::INT * INTERVAL '1 day'))::DATE
-        )
-      )`);
+      whereClauses.push(`
+    rr.scheduled_date BETWEEN (NOW() AT TIME ZONE 'Asia/Jakarta')::DATE
+    AND (NOW() AT TIME ZONE 'Asia/Jakarta')::DATE + $${filterValues.length}::INT
+  `);
     }
 
     const whereSql =
