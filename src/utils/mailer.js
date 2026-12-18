@@ -285,7 +285,7 @@ export async function sendRetentionReminderEmail({
         ${
           occasionName || formattedDate
             ? `<div style="background: #FFFFFF; border: 1px dashed #6B1D2F; border-radius: 12px; padding: 14px 16px; margin: 18px 0; text-align: center;">
-                ${occasionName ? `<p style="margin: 0 0 4px; font-size: 12px; color: #9E3B50;">Momen Spesial</p><p style="margin: 0; font-size: 18px; font-weight: bold;">${occasionName}</p>` : ""}
+                ${occasionName ? `<p style="margin: 0 0 4px; font-size: 12px; color: #9E3B50;">Rayakan</p><p style="margin: 0; font-size: 18px; font-weight: bold;">${occasionName}</p>` : ""}
                 ${formattedDate ? `<p style="margin: 6px 0 0; font-size: 13px; color: #9E3B50;">${formattedDate}</p>` : ""}
               </div>`
             : ""
