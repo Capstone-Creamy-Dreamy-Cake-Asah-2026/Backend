@@ -4,7 +4,7 @@ const storage = multer.memoryStorage();
 
 export const uploadSingleImage = multer({
   storage,
-  limits: { fileSize: 3 * 1024 * 1024 },
+  limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith("image/")) {
       cb(null, true);
@@ -16,7 +16,7 @@ export const uploadSingleImage = multer({
 
 export const uploadMultipleImages = multer({
   storage,
-  limits: { fileSize: 3 * 1024 * 1024 }, // Maksimal 5MB per file
+  limits: { fileSize: 5 * 1024 * 1024 }, // Maksimal 5MB per file
   fileFilter: (req, file, cb) => {
     const allowedMimeTypes = [
       "image/jpeg",
