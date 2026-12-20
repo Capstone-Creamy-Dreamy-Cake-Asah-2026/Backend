@@ -4,6 +4,20 @@ Repositori REST API backend untuk **Creamy Dreamy Cake**, dibangun menggunakan *
 
 ---
 
+## Daftar Isi
+
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started (Installation & Running)](#getting-started-installation--running)
+- [API Endpoints](#api-endpoints)
+- [Usage Examples](#usage-examples)
+- [Architecture Overview](#architecture-overview)
+- [Environment Variables](#environment-variables)
+- [Available Scripts](#available-scripts)
+
+---
+
 ## Features
 
 - **Autentikasi & Otorisasi JWT**: Registrasi, login, refresh token (`30d`), dan logout menggunakan `bcrypt` dan `jsonwebtoken` dengan middleware `authenticateToken`.
